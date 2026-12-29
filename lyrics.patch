@@ -15,6 +15,11 @@ index 585b80b..88285b0 100644
  /// `whole` lights words at once instead of from one end to the other.
 -pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, whole: bool, glow: Color) -> Vec<(usize, Sung)> {
 +pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, whole: bool, reduce_motion: bool, glow: Color) -> Vec<(usize, Sung)> {
+@@ -180,3 +180,3 @@
+         if !held {
+             // Words that fly by would only tremble.
+-            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
++            let up = if reduce_motion { 0. } else { (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.) };
 @@ -188,8 +188,19 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
              let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
              let center = (a + b) * 0.5;
