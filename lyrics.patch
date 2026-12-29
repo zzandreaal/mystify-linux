@@ -49,7 +49,7 @@ index 585b80b..88285b0 100644
              let at = w.start + at;
              let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
              let center = (a + b) * 0.5;
-+            // Stagger each letter according to when the karaoke highlight reaches it.
++            // Stagger each letter individually as the karaoke highlight reaches it.
 +            let x = if rtl { right - center } else { center - left } / width;
 +            let t = moment(w, x, place);
 +            let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
