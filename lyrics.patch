@@ -21,7 +21,7 @@ index 585b80b..88285b0 100644
      if words.iter().any(|w| w.from <= now && now < over(w)) {
          return Some(0);
      }
-@@ -154,7 +156,7 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+@@ -154,6 +156,6 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
      for w in words {
          let held = w.held() && !whole;
 -        if now < w.from || now >= w.until + if held { SETTLE } else { 0 } {
@@ -29,7 +29,7 @@ index 585b80b..88285b0 100644
              let lit = Lit::Part(if now < w.from { 0. } else { 1. });
              out.push((w.start, Sung { lit, ..Default::default() }));
              continue;
-@@ -178,9 +180,10 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+@@ -178,22 +180,22 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
              let soft = (width * 0.1).clamp(em * 0.1, em * 0.45);
              let on = progress(w, now, place) * (width + 2. * soft) - soft;
 -            if rtl { Lit::Edge { at: right - on, soft: -soft } } else { Lit::Edge { at: left + on, soft } }
