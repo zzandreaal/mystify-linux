@@ -1,2 +1,2 @@
 # mystify-linux
-linux builds for mystify
+Linux builds for mystify
