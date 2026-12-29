@@ -3,6 +3,7 @@ name: Build Mystify for Linux
 on:
   push:
     branches: [main]
+    paths: [lyrics.patch, .github/workflows/build.yml]
   workflow_dispatch:
     inputs:
       rebuild:
@@ -60,9 +61,8 @@ jobs:
           path: _own
           persist-credentials: false
 
-      # Apply the maintained patch, allowing small upstream line/context drift.
-      - run: |
-          git apply --recount _own/lyrics.patch || patch --batch --forward --fuzz=3 -p1 < _own/lyrics.patch
+      # Stops here if the patch no longer fits, rather than guessing where it goes.
+      - run: git apply _own/lyrics.patch
 
       - uses: dtolnay/rust-toolchain@stable
 
