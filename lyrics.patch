@@ -127,7 +127,6 @@ index 3a4851f..7fead3e 100644
                          for (_, _, to, kana) in &ruby {
                              ui.painter().text_scaled(at + *to, kana, bright, scale, origin)
                          }
-
 @@ -710,6 +738,6 @@
                          if synced && mode != LyricMode::Line && !bg_words.is_empty() && (on || lit > 0.01 || bg_sounding) {
                              let bg_glow = bg_peak.fade(if bg_sounding || on { 0.85 } else { lit * 0.7 });
@@ -135,4 +134,3 @@ index 3a4851f..7fead3e 100644
 +                            let mut bg_looks = looks(&bg_words, bg_text, &bg_layout, now, l.is_rtl, mode == LyricMode::Word, ui.ctx.theme.reduce_motion, bg_glow);
                              if !bg_sounding && !on {
                                  for l in &mut bg_looks {
-                                     (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
