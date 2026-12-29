@@ -72,9 +72,9 @@ index 3a4851f..7fead3e 100644
 -        let r = r * (1. + hop * 0.22) * shown;
 +        // A small bounce paired with a soft swell as each dot lights up.
 +        let hop = if still { 0. } else { (x * std::f32::consts::PI).sin() };
-+        let swell = x * x * (3. - 2. * x);
++        let swell = if still { 0. } else { x * x * (3. - 2. * x) };
 +        let c = at + vec2((k as f32 - 1.) * size * 0.46, -hop * size * 0.12);
-+        let r = r * (0.9 + swell * 0.22 + hop * 0.08) * shown;
++        let r = r * (1. + swell * 0.22 + hop * 0.08) * shown;
          ui.painter().fill(Rect::from_center_size(c, Vec2::splat(r * 2.)), r, dim.lerp(WHITE, x * x * (3. - 2. * x)).fade(shown))
      }
  }
