@@ -31,8 +31,12 @@ index 585b80b..88285b0 100644
 +            // A short, one-shot accent begins exactly when playback reaches
 +            // this letter. It returns to rest instead of leaving old letters raised.
 +            let elapsed = now as f32 - t;
-+            let rise = smooth(elapsed / 70.);
-+            let fall = 1. - smooth((elapsed - 70.) / 300.);
++            // Keep fast words crisp and give slower words a little more room.
++            let beat = (time / w.letters as f32).clamp(90., 180.);
++            let rise_ms = (beat * 0.65).clamp(55., 90.);
++            let fall_ms = (beat * 1.5).clamp(135., 240.);
++            let rise = smooth(elapsed / rise_ms);
++            let fall = 1. - smooth((elapsed - rise_ms) / fall_ms);
 +            let pulse = if reduce_motion { 0. } else { rise * fall };
 +            out.push((at, Sung {
 +                lit,
