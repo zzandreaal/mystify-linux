@@ -10,7 +10,7 @@ index 585b80b..88285b0 100644
 -const RISE: u64 = 140;
 +const RISE: u64 = 90;
  /// Lines without word timings are not stretched beyond this.
-@@ -150,7 +150,7 @@
+@@ -150,3 +150,3 @@
  /// How the parts of a line look at `now`, by the byte they begin with.
  /// `whole` lights words at once instead of from one end to the other.
 -pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, whole: bool, glow: Color) -> Vec<(usize, Sung)> {
@@ -83,7 +83,7 @@ index 3a4851f..7fead3e 100644
          ui.painter().fill(Rect::from_center_size(c, Vec2::splat(r * 2.)), r, dim.lerp(WHITE, x * x * (3. - 2. * x)).fade(shown))
      }
  }
-@@ -632,7 +632,7 @@
+@@ -632,8 +632,8 @@
                      let Some(i) = line.line else {
                          if lit > 0.02 {
                              let side = if centered { 0. } else if l.is_rtl { -0.6 } else { 0.6 };
@@ -91,8 +91,9 @@ index 3a4851f..7fead3e 100644
 -                            dots(ui, origin + vec2(side * size, 0.), size, part, lit, shade(false, 0.), self.extra.reduce);
 +                            dots(ui, origin + vec2(side * size, 0.), size, part, lit, shade(false, 0.), self.extra.reduce || ui.ctx.theme.reduce_motion);
                              if on {
-                                 wake(if self.extra.reduce || ui.ctx.theme.reduce_motion { 100 } else { 0 })
-@@ -664,7 +664,7 @@
+-                                wake(if self.extra.reduce { 100 } else { 0 })
++                                wake(if self.extra.reduce || ui.ctx.theme.reduce_motion { 100 } else { 0 })
+@@ -664,6 +664,6 @@
                      if synced && mode != LyricMode::Line && (on || lit > 0.01) {
                          let glow = peak.fade(if on { 1. } else { lit });
 -                        let mut looks = looks(&line.words, words, &main, now, l.is_rtl, mode == LyricMode::Word, glow);
@@ -100,7 +101,7 @@ index 3a4851f..7fead3e 100644
                          if !on {
                              for l in &mut looks {
                                  (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -707,7 +707,7 @@
+@@ -707,6 +707,6 @@
                          if synced && mode != LyricMode::Line && !bg_words.is_empty() && (on || lit > 0.01 || bg_sounding) {
                              let bg_glow = bg_peak.fade(if bg_sounding || on { 0.85 } else { lit * 0.7 });
 -                            let mut bg_looks = looks(&bg_words, bg_text, &bg_layout, now, l.is_rtl, mode == LyricMode::Word, bg_glow);
