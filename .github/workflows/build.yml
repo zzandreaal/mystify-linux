@@ -83,12 +83,10 @@ jobs:
           sed -i "s#repos/Angelydapeely56/Mystify/releases/latest#repos/$GITHUB_REPOSITORY/releases/latest#" "$file"
           grep -q "repos/$GITHUB_REPOSITORY/releases/latest" "$file"
 
-      # Run the full test suite with debug assertions enabled.
-      - run: cargo test --locked -p mystify -p mystify-core
-
-      # Temporary comparison: keep the normal runner as the baseline, then run the same test binaries with Nextest.
+      # Nextest runs the regular test suite; cargo test --doc preserves doctest coverage.
       - uses: taiki-e/install-action@nextest
       - run: cargo nextest run --locked -p mystify -p mystify-core
+      - run: cargo test --doc --locked -p mystify -p mystify-core
 
       - run: cargo build --locked --release -p mystify
 
