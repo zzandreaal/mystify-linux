@@ -1,6 +1,8 @@
 name: Build Mystify for Linux
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       rebuild:
