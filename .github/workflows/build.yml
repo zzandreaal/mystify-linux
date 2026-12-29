@@ -63,7 +63,7 @@ jobs:
 
       # stops here if the patch no longer fits, rather than guessing where it goes.
       - run: |
-          git apply --3way --verbose _own/lyrics.patch
+          git apply --verbose _own/lyrics.patch
           git diff --check
 
       - uses: dtolnay/rust-toolchain@stable
