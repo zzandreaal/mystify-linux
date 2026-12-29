@@ -49,15 +49,12 @@ index 585b80b..88285b0 100644
              let at = w.start + at;
              let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
              let center = (a + b) * 0.5;
--            let x = if rtl { right - center } else { center - left } / width;
--            let t = moment(w, x, place);
-+            let t = w.from as f32;
--            let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
-+            let rise = smooth((now as f32 - (t - 160.).max(w.from as f32)) / 340.);
--            let up = rise * (1. - smooth((now as f32 - t - 120.) / (SETTLE as f32 - 120.)));
--            out.push((at, Sung { lit, lift: 0.12 * up, grow: 0.03 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
-+            let up = rise * (1. - smooth((now as f32 - w.until as f32) / FALL as f32));
-+            out.push((at, Sung { lit, lift: 0.07 * up, grow: 0.022 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
++            // Stagger each letter according to when the karaoke highlight reaches it.
++            let x = if rtl { right - center } else { center - left } / width;
++            let t = moment(w, x, place);
++            let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
++            let up = rise * (1. - smooth((now as f32 - t - 120.) / (SETTLE as f32 - 120.)));
++            out.push((at, Sung { lit, lift: 0.12 * up, grow: 0.03 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
          }
      }
      out
