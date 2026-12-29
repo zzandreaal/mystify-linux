@@ -86,6 +86,7 @@ jobs:
           mkdir dist
           cp target/release/Mystify "dist/Mystify-${TAG#v}-linux-x86_64"
           cp _own/LICENSE dist/LICENSE
+          cp _own/README.md dist/README.md
           cd dist && sha256sum Mystify-* > SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
