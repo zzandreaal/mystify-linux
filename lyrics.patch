@@ -167,7 +167,7 @@ index 585b80b..d93773f 100644
 +                (small * (1. - up) + 0.11 * (up - back), low * (1. - up) + 0.06 * (up - back))
 +            };
 +            // the glow trails behind the singing and fades slowly.
-+            let shine = smooth(own / 200.) * (1. - smooth((own - step - 200.) / 600.));
++            let shine = smooth(own / 200.) * (1. - smooth((own - SETTLE as f32) / 600.));
 +            out.push((at, Sung { lit, lift, grow, center: (a + b) * 0.5, glow: glow.fade(0.6 * shine), reach: 0.45 }))
          }
      }
