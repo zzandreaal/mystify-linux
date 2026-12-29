@@ -58,8 +58,9 @@ jobs:
           path: _own
           persist-credentials: false
 
-      # Recount patch hunks so harmless line-count drift doesn't make git reject the patch.
-      - run: git apply --recount _own/lyrics.patch
+      # Apply the maintained patch, allowing small upstream line/context drift.
+      - run: |
+          git apply --recount _own/lyrics.patch || patch --batch --forward --fuzz=3 -p1 < _own/lyrics.patch
 
       - uses: dtolnay/rust-toolchain@stable
 
