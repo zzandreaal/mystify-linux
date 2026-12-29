@@ -509,9 +509,6 @@ diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.
      let res_median = residuals[residuals.len() / 2];
      let res_p80 = residuals[(residuals.len() * 4 / 5).min(residuals.len() - 1)];
      if res_median > 600 || res_p80 > 1_100 {
-@@ -1919,1 +1919,1 @@
--                    if align.shift_ms.abs() > 700 {
-+                    if align.shift_ms.abs() > 500 {
 @@ -2652,3 +2662,42 @@ fn auto_aligns_constant_master_offset_and_rejects_jittery_sync() {
          let picked = pick_best_lyrics(Ok(spotify), vec![jittery]).unwrap();
          assert_eq!(picked.provider.as_deref(), Some("musixmatch"));
