@@ -9,9 +9,9 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
 +const HELD: u64 = 1000;
  /// A held letter settles this long after it was sung.
 -const SETTLE: u64 = 700;
-+const SETTLE: u64 = 900;
++const SETTLE: u64 = 600;
 +/// other words come back down this long after they were sung.
-+const FALL: u64 = 900;
++const FALL: u64 = 600;
  /// How fast a word lights up where that happens at once.
 -const RISE: u64 = 140;
 +const RISE: u64 = 90;
@@ -91,7 +91,7 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
 +    let (small, low) = if reduce_motion {
 +        (0., 0.)
 +    } else {
-+        (-0.04, -0.012)
++        (-0.015, -0.004)
 +    };
      for w in words {
 -        let held = w.held() && !whole;
@@ -141,8 +141,8 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
 +                (0., 0.)
 +            } else {
 +                (
-+                    small * (1. - up) + 0.04 * (up - back),
-+                    low * (1. - up) + 0.04 * (up - back),
++                    small * (1. - up) + 0.018 * (up - back),
++                    low * (1. - up) + 0.012 * (up - back),
 +                )
 +            };
 +            let shine = if reduce_motion {
@@ -157,8 +157,8 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
 +                    lift,
 +                    grow,
 +                    center: (left + right) * 0.5,
-+                    glow: glow.fade(0.25 * shine),
-+                    reach: 0.3,
++                    glow: glow.fade(0.18 * shine),
++                    reach: 0.26,
 +                },
 +            ));
              continue;
@@ -183,8 +183,8 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
 +                (0., 0.)
 +            } else {
 +                (
-+                    small * (1. - up) + 0.11 * (up - back),
-+                    low * (1. - up) + 0.06 * (up - back),
++                    small * (1. - up) + 0.035 * (up - back),
++                    low * (1. - up) + 0.018 * (up - back),
 +                )
 +            };
 +            // the glow trails behind the singing and fades slowly.
@@ -200,8 +200,8 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
 +                    lift,
 +                    grow,
 +                    center: (a + b) * 0.5,
-+                    glow: glow.fade(0.6 * shine),
-+                    reach: 0.45,
++                    glow: glow.fade(0.28 * shine),
++                    reach: 0.34,
 +                },
 +            ))
          }
