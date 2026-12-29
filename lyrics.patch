@@ -117,7 +117,7 @@ index 3a4851f..7fead3e 100644
      }
  }
 @@ -688,7 +703,19 @@ impl Desk {
-                         wake(ms)
+                             wake(ms)
                          }
                      } else {
 -                        ui.painter().text_scaled(at, &main, bright, scale, origin);
