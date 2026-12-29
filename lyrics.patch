@@ -183,7 +183,7 @@ index 585b80b..d93773f 100644
 +    }
      #[test]
      fn words_without_timings_share_the_line() {
-@@ -432,3 +476,4 @@
+@@ -432,3 +475,4 @@
 -        assert_eq!(rest(&w, 1500), Some(500));
 -        assert_eq!(rest(&w, 3200), Some(0), "held letters still settle");
 -        assert_eq!(rest(&w, 3700), None);
@@ -191,7 +191,7 @@ index 585b80b..d93773f 100644
 +        assert_eq!(rest(&w, 1950), Some(0));
 +        assert_eq!(rest(&w, 3600), Some(0), "held letters still settle");
 +        assert_eq!(rest(&w, 4300), None);
-@@ -438,1 +483,1 @@
+@@ -438,1 +482,1 @@
 -        let w = Word { start: 0, end: 10, from: 0, until: 1000, cues: vec![(0, 0), (4, 800)], letters: 10 };
 +        let w = Word { start: 0, end: 10, from: 0, until: 1000, cues: vec![(0, 0), (4, 800)], letters: 10, timed: true };
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
