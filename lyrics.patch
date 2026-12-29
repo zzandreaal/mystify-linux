@@ -183,7 +183,7 @@ index 585b80b..d93773f 100644
 +    }
      #[test]
      fn words_without_timings_share_the_line() {
-@@ -426,10 +470,11 @@
+@@ -426,16 +470,20 @@ mod tests {
      fn it_repaints_only_while_something_moves() {
 -        let l = line("one twooo", 1000, vec![cue(0, 1000, Some(1300)), cue(4, 2000, Some(3000))]);
 +        let l = line("one twooo", 1000, vec![cue(0, 1000, Some(1300)), cue(4, 2000, Some(3400))]);
@@ -199,7 +199,7 @@ index 585b80b..d93773f 100644
 +        assert_eq!(rest(&w, 3600), Some(0), "held letters still settle");
 +        assert_eq!(rest(&w, 4300), None);
      }
-@@ -437,5 +482,8 @@
+     #[test]
      fn the_light_goes_through_syllables_and_back() {
 -        let w = Word { start: 0, end: 10, from: 0, until: 1000, cues: vec![(0, 0), (4, 800)], letters: 10 };
 +        let w = Word { start: 0, end: 10, from: 0, until: 1000, cues: vec![(0, 0), (4, 800)], letters: 10, timed: true };
