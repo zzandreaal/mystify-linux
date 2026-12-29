@@ -488,3 +488,62 @@ diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.
      fn bini_scorer_rejects_wrong_artist_duration_and_remixes() {
          let wrong_song = vec![json!({
              "track_name": "Completely Different",
+
+diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.rs
+--- a/crates/mystify-core/src/lyrics.rs
++++ b/crates/mystify-core/src/lyrics.rs
+@@ -1850,6 +1850,16 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlignment> {
+         .map(|&(s, c)| s.abs_diff(c.saturating_add_signed(shift_ms)))
+         .collect();
+     residuals.sort_unstable();
++    // A good whole-song median must not hide a short, badly delayed section.
++    // Two consecutive lyric anchors more than 2.5s off within 15s indicate
++    // local drift (often exposed by repeated chorus lines).
++    if pairs.windows(2).any(|pair| {
++        let first = pair[0].0.abs_diff(pair[0].1.saturating_add_signed(shift_ms));
++        let second = pair[1].0.abs_diff(pair[1].1.saturating_add_signed(shift_ms));
++        first > 2_500 && second > 2_500 && pair[1].0.saturating_sub(pair[0].0) <= 15_000
++    }) {
++        return None;
++    }
+     let res_median = residuals[residuals.len() / 2];
+     let res_p80 = residuals[(residuals.len() * 4 / 5).min(residuals.len() - 1)];
+     if res_median > 600 || res_p80 > 1_100 {
+@@ -2652,6 +2662,36 @@ fn auto_aligns_constant_master_offset_and_rejects_jittery_sync() {
+         let picked = pick_best_lyrics(Ok(spotify), vec![jittery]).unwrap();
+         assert_eq!(picked.provider.as_deref(), Some("musixmatch"));
++
++        // A short local timing error must not be hidden by otherwise-perfect anchors.
++        let spotify = mk_lyrics(
++            "musixmatch",
++            &[
++                ("Line one", 10_000, false, None),
++                ("Line two", 20_000, false, None),
++                ("Repeated phrase A", 30_000, false, None),
++                ("Repeated phrase B", 40_000, false, None),
++                ("Repeated phrase C", 50_000, false, None),
++                ("Line six", 100_000, false, None),
++                ("Line seven", 130_000, false, None),
++                ("Final line", 170_000, false, None),
++            ],
++        );
++        let local_drift = CommunityCandidate {
++            metadata_verified: true,
++            lyrics: mk_lyrics(
++                "lyricsplus",
++                &[
++                    ("Line one", 10_000, true, None),
++                    ("Line two", 20_000, true, None),
++                    ("Repeated phrase A", 40_000, true, None),
++                    ("Repeated phrase B", 50_000, true, None),
++                    ("Repeated phrase C", 60_000, true, None),
++                    ("Line six", 100_000, true, None),
++                    ("Line seven", 130_000, true, None),
++                    ("Final line", 170_000, true, None),
++                ],
++            ),
++        };
++        let picked = pick_best_lyrics(Ok(spotify), vec![local_drift]).unwrap();
++        assert_eq!(picked.provider.as_deref(), Some("musixmatch"));
+     }
+*** End Patch
