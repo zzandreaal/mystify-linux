@@ -9,7 +9,7 @@ index 585b80b..88285b0 100644
 +/// Other words come back down this long after they were sung.
 +const FALL: u64 = 500;
  /// How fast a word lights up where that happens at once.
- const RISE: u64 = 140;
+ const RISE: u64 = 90;
  /// Lines without word timings are not stretched beyond this.
 @@ -117,7 +119,7 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
  }
@@ -53,8 +53,8 @@ index 585b80b..88285b0 100644
 +            // A short, one-shot accent begins exactly when playback reaches
 +            // this letter. It returns to rest instead of leaving old letters raised.
 +            let elapsed = now as f32 - t;
-+            let rise = smooth(elapsed / 110.);
-+            let fall = 1. - smooth((elapsed - 110.) / 360.);
++            let rise = smooth(elapsed / 70.);
++            let fall = 1. - smooth((elapsed - 70.) / 300.);
 +            let pulse = rise * fall;
 +            out.push((at, Sung {
 +                lit,
