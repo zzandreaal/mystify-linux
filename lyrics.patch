@@ -1,27 +1,71 @@
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
-index 585b80b..ce80496 100644
+index 585b80b..88285b0 100644
 --- a/crates/mystify/src/sung.rs
 +++ b/crates/mystify/src/sung.rs
-@@ -180,7 +180,7 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+@@ -10,6 +10,8 @@ use rust_glass::{
+ const HELD: u64 = 750;
+ /// A held letter settles this long after it was sung.
+ const SETTLE: u64 = 700;
++/// Other words come back down this long after they were sung.
++const FALL: u64 = 500;
+ /// How fast a word lights up where that happens at once.
+ const RISE: u64 = 140;
+ /// Lines without word timings are not stretched beyond this.
+@@ -117,7 +119,7 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
+ }
+ /// How long this look lasts. 0 while something moves, nothing once all of it is over.
+ pub fn rest(words: &[Word], now: u64) -> Option<u64> {
+-    let over = |w: &Word| w.until + if w.held() { SETTLE } else { 0 };
++    let over = |w: &Word| w.until + if w.held() { SETTLE } else { FALL };
+     if words.iter().any(|w| w.from <= now && now < over(w)) {
+         return Some(0);
+     }
+@@ -154,7 +156,7 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+     let em = l.font_size;
+     for w in words {
+         let held = w.held() && !whole;
+-        if now < w.from || now >= w.until + if held { SETTLE } else { 0 } {
++        if now < w.from || now >= w.until + if held { SETTLE } else { FALL } {
+             let lit = Lit::Part(if now < w.from { 0. } else { 1. });
+             out.push((w.start, Sung { lit, ..Default::default() }));
+             continue;
+@@ -178,9 +180,9 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+             if rtl { Lit::Edge { at: right - on, soft: -soft } } else { Lit::Edge { at: left + on, soft } }
+         };
          if !held {
-             // Words that fly by would only tremble.
-             let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
+-            // Words that fly by would only tremble.
+-            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
 -            out.push((w.start, Sung { lit, lift: 0.1 * up, grow: 0.018 * up, center: (left + right) * 0.5, glow: glow.fade(0.5 * up), reach: 0.26 }));
-+            out.push((w.start, Sung { lit, lift: 0.15 * up, grow: 0.04 * up, center: (left + right) * 0.5, glow: glow.fade(0.75 * up), reach: 0.3 }));
++            // Eases up, stays while sung and comes down softly. Short words barely move.
++            let up = smooth(since / 350.) * (1. - smooth((since - time) / FALL as f32));
++            out.push((w.start, Sung { lit, lift: 0.06 * up, grow: 0.015 * up, center: (left + right) * 0.5, glow: glow.fade(0.6 * up), reach: 0.3 }));
              continue;
          }
          for (at, c) in text[w.start..w.end].char_indices() {
-@@ -191,7 +191,7 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+@@ -189,9 +191,9 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+             let center = (a + b) * 0.5;
+             let x = if rtl { right - center } else { center - left } / width;
              let t = moment(w, x, place);
-             let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
+-            let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
++            let rise = smooth((now as f32 - (t - 250.).max(w.from as f32)) / 380.);
              let up = rise * (1. - smooth((now as f32 - t - 120.) / (SETTLE as f32 - 120.)));
 -            out.push((at, Sung { lit, lift: 0.12 * up, grow: 0.03 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
-+            out.push((at, Sung { lit, lift: 0.18 * up, grow: 0.06 * up, center, glow: glow.fade(up), reach: 0.44 }))
++            out.push((at, Sung { lit, lift: 0.07 * up, grow: 0.022 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
          }
      }
      out
+@@ -429,7 +431,8 @@ mod tests {
+         assert!(!w[0].held() && w[1].held());
+         assert_eq!(rest(&w, 400), Some(600));
+         assert_eq!(rest(&w, 1100), Some(0));
+-        assert_eq!(rest(&w, 1500), Some(500));
++        assert_eq!(rest(&w, 1500), Some(0), "words still settle");
++        assert_eq!(rest(&w, 1850), Some(150));
+         assert_eq!(rest(&w, 3200), Some(0), "held letters still settle");
+         assert_eq!(rest(&w, 3700), None);
+     }
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
-index 3a4851f..c8dce10 100644
+index 3a4851f..7fead3e 100644
 --- a/crates/mystify/src/verse.rs
 +++ b/crates/mystify/src/verse.rs
 @@ -1,6 +1,7 @@
@@ -32,7 +76,7 @@ index 3a4851f..c8dce10 100644
      text::TextLayout,
      widgets::scroll::{scroll_to, set_scroll_offset},
  };
-@@ -84,14 +85,28 @@ impl Stack {
+@@ -84,14 +85,29 @@ impl Stack {
  }
  
  
@@ -55,15 +99,17 @@ index 3a4851f..c8dce10 100644
      let r = size * 0.14;
      for k in 0..3 {
          let x = (part * 3. - k as f32).clamp(0., 1.);
-         let hop = if still { 0. } else { (x * std::f32::consts::PI).sin() };
+-        let hop = if still { 0. } else { (x * std::f32::consts::PI).sin() };
 -        let c = at + vec2((k as f32 - 1.) * size * 0.46, -hop * size * 0.14);
 -        let r = r * (1. + hop * 0.22) * shown;
-+        let c = at + vec2((k as f32 - 1.) * size * 0.46, -hop * size * 0.3);
-+        let r = r * (1. + hop * 0.4) * shown;
++        // Each dot swells gently as it lights up, without hopping.
++        let swell = if still { 0. } else { x * x * (3. - 2. * x) };
++        let c = at + vec2((k as f32 - 1.) * size * 0.46, 0.);
++        let r = r * (0.85 + swell * 0.3) * shown;
          ui.painter().fill(Rect::from_center_size(c, Vec2::splat(r * 2.)), r, dim.lerp(WHITE, x * x * (3. - 2. * x)).fade(shown))
      }
  }
-@@ -688,7 +703,19 @@ impl Desk {
+@@ -688,7 +704,19 @@ impl Desk {
                              wake(ms)
                          }
                      } else {
