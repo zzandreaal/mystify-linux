@@ -116,8 +116,9 @@ index 3a4851f..7fead3e 100644
          ui.painter().fill(Rect::from_center_size(c, Vec2::splat(r * 2.)), r, dim.lerp(WHITE, x * x * (3. - 2. * x)).fade(shown))
      }
  }
-@@ -688,6 +703,18 @@ impl Desk {
+@@ -688,7 +703,19 @@ impl Desk {
                          wake(ms)
+                         }
                      } else {
 -                        ui.painter().text_scaled(at, &main, bright, scale, origin);
 +                        // Lines further from the singing are less sharp, until pointed at or scrolled.
