@@ -86,6 +86,10 @@ jobs:
       # Run the full test suite with debug assertions enabled.
       - run: cargo test --locked -p mystify -p mystify-core
 
+      # Temporary comparison: keep the normal runner as the baseline, then run the same test binaries with Nextest.
+      - uses: taiki-e/install-action@nextest
+      - run: cargo nextest run --locked -p mystify -p mystify-core
+
       - run: cargo build --locked --release -p mystify
 
       - env:
