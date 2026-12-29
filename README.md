@@ -4,9 +4,9 @@ Unofficial Linux builds of [Mystify](https://github.com/Angelydapeely56/Mystify)
 
 ## Changes
 - Surrounding lyric lines receive a soft-focus treatment
-- Words rise gently as they are sung
+- A soft light glides through words as they float up
 - Long-held words get a letter-by-letter wave (needs word-timed lyrics)
-- Instrumental-break dots swell smoothly
+- Instrumental-break dots hop and swell
 
 ## Install
 Download `Mystify-<version>-linux-x86_64` from [Releases](../../releases/latest), then:
