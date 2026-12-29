@@ -85,7 +85,7 @@ index 585b80b..d93773f 100644
  fn moment(w: &Word, x: f32, place: impl Fn(usize) -> f32) -> f32 {
      for (n, &(at, from)) in w.cues.iter().enumerate() {
          let (next, until) = w.cues.get(n + 1).copied().unwrap_or((w.end, w.until));
-@@ -147,51 +165,70 @@ fn moment(w: &Word, x: f32, place: impl Fn(usize) -> f32) -> f32 {
+@@ -147,51 +164,70 @@ fn moment(w: &Word, x: f32, place: impl Fn(usize) -> f32) -> f32 {
      }
      w.until as f32
  }
@@ -179,7 +179,7 @@ index 585b80b..d93773f 100644
          }
      }
      out
-@@ -416,2 +453,16 @@
+@@ -416,2 +452,16 @@
 +    #[test]
 +    fn word_start_only_cues_still_enable_letter_animation() {
 +        let l = line("something else", 1000, vec![cue(0, 1000, None), cue(10, 3000, None)]);
