@@ -13,7 +13,7 @@ Download `Mystify-<version>-linux-x86_64` from [Releases](../../releases/latest)
     chmod +x Mystify-*-linux-x86_64
     ./Mystify-*-linux-x86_64
 
-The soft-focus effect is disabled when reduced motion or energy saver is on. Release downloads also include the upstream MIT `LICENSE` notice.
+The soft-focus effect is disabled when reduced motion or energy saver is on. Release downloads include this README for third-party attribution and the upstream MIT `LICENSE` notice.
 
 ## Updates
 GitHub checks daily for a new Mystify version and builds it automatically.
