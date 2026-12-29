@@ -1,5 +1,5 @@
 diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.rs
-index 6bab6b1..fd36c51 100644
+index 6bab6b1..1e2f449 100644
 --- a/crates/mystify-core/src/lyrics.rs
 +++ b/crates/mystify-core/src/lyrics.rs
 @@ -995,6 +995,8 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
@@ -69,7 +69,58 @@ index 6bab6b1..fd36c51 100644
  async fn load_lyricsplus(
      api: &ApiClient,
      title: &str,
-@@ -1852,6 +1887,16 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
+@@ -1713,8 +1748,13 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
+     if shift_ms == 0 {
+         return;
+     }
+-    let shift = |ms: &mut u64| *ms = ms.saturating_add_signed(shift_ms);
+     for line in &mut l.lines {
++        shift_line(line, shift_ms);
++    }
++}
++
++fn shift_line(line: &mut LyricLine, shift_ms: i64) {
++        let shift = |ms: &mut u64| *ms = ms.saturating_add_signed(shift_ms);
+         shift(&mut line.start_ms);
+         line.end_ms.iter_mut().for_each(shift);
+         line.end_ms = line.end_ms.filter(|&e| e > line.start_ms);
+@@ -1728,6 +1768,35 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
+             cue.end_ms.iter_mut().for_each(shift);
+             cue.end_ms = cue.end_ms.filter(|&e| e > cue.start_ms);
+         }
++}
++
++/// some community files are only late here and there. spotify's lines are tapped
++/// late if anything, so a line that starts well after its spotify line is moved
++/// up to it, but never into the singing of the line before.
++fn pull_in_late_lines(spotify: &Lyrics, l: &mut Lyrics) {
++    if spotify.sync_type == "UNSYNCED" || l.sync_type == "UNSYNCED" {
++        return;
++    }
++    let key = |w: &str| (normalize_match_name(w), normalize_match_name(&strip_parens(w)));
++    let known: Vec<_> = spotify
++        .lines
++        .iter()
++        .filter(|l| !l.is_background && !is_silent_lyric(&l.words))
++        .map(|l| (l.start_ms, key(&l.words)))
++        .collect();
++    let mut sung_until = 0;
++    for line in l.lines.iter_mut().filter(|l| !l.is_background) {
++        let (full, clean) = key(&line.words);
++        let near = known
++            .iter()
++            .filter(|(at, k)| at.abs_diff(line.start_ms) <= 2_500 && lines_text_similar(&k.0, &k.1, &full, &clean))
++            .map(|k| k.0)
++            .min_by_key(|at| at.abs_diff(line.start_ms));
++        if let Some(at) = near.filter(|at| line.start_ms > at + 350) {
++            let to = at.max(sung_until.min(line.start_ms));
++            shift_line(line, to as i64 - line.start_ms as i64);
++        }
++        sung_until = line.syllables.last().and_then(|s| s.end_ms).unwrap_or(line.start_ms);
+     }
+ }
+ 
+@@ -1852,6 +1921,16 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
          .map(|&(s, c)| s.abs_diff(c.saturating_add_signed(shift_ms)))
          .collect();
      residuals.sort_unstable();
@@ -86,7 +137,7 @@ index 6bab6b1..fd36c51 100644
      let res_median = residuals[residuals.len() / 2];
      let res_p80 = residuals[(residuals.len() * 4 / 5).min(residuals.len() - 1)];
      if res_median > 600 || res_p80 > 1_100 {
-@@ -1916,7 +1961,9 @@ fn pick_best_lyrics(
+@@ -1916,9 +1995,12 @@ fn pick_best_lyrics(
                      // Only shift when there is a real master leading-silence difference (>700ms);
                      // smaller offsets are typically Musixmatch's human tap latency (~200-450ms)
                      // and shouldn't delay crisp waveform-aligned word timings.
@@ -96,8 +147,11 @@ index 6bab6b1..fd36c51 100644
 +                    if align.shift_ms > 700 || align.shift_ms < -250 {
                          shift_lyrics(&mut c, align.shift_ms);
                      }
++                    pull_in_late_lines(&sp, &mut c);
                      c
-@@ -1963,15 +2010,17 @@ async fn fetch_community_into(
+                 }
+                 None => sp,
+@@ -1963,15 +2045,17 @@ async fn fetch_community_into(
              })
      };
      let lrc = load_lrclib(api, &t.title, artist, match_artists, album, t.duration_ms);
@@ -118,10 +172,33 @@ index 6bab6b1..fd36c51 100644
              _ = &mut deadline => break,
          };
          if let Some(c) = cand {
-@@ -2100,6 +2149,29 @@ mod tests {
+@@ -2100,6 +2184,52 @@ mod tests {
      use super::*;
      use serde_json::json;
  
++    #[test]
++    fn a_line_that_is_late_on_its_own_is_pulled_in() {
++        let lyrics = |starts: [u64; 3]| Lyrics {
++            sync_type: "LINE_SYNCED".into(),
++            lines: starts
++                .iter()
++                .enumerate()
++                .map(|(n, &start_ms)| LyricLine {
++                    start_ms,
++                    words: ["first words", "other things", "last part"][n].into(),
++                    syllables: vec![Syllable { start: 0, start_ms, end_ms: Some(start_ms + 2000) }],
++                    ..Default::default()
++                })
++                .collect(),
++            ..Default::default()
++        };
++        let spotify = lyrics([1_000, 10_000, 20_000]);
++        let mut late = lyrics([1_100, 11_200, 20_000]);
++        pull_in_late_lines(&spotify, &mut late);
++        assert_eq!(late.lines.iter().map(|l| l.start_ms).collect::<Vec<_>>(), [1_100, 10_000, 20_000]);
++        assert_eq!(late.lines[1].syllables[0].start_ms, 10_000);
++    }
++
 +    #[test]
 +    fn late_words_are_moved_sooner() {
 +        let lyrics = |late: u64, word_timed: bool| Lyrics {
@@ -148,7 +225,7 @@ index 6bab6b1..fd36c51 100644
      #[test]
      fn pairs_same_timestamp_translations_in_lrc() {
          let lrc = b"\
-@@ -2436,6 +2508,36 @@ mod tests {
+@@ -2436,6 +2566,36 @@ mod tests {
          assert!(titles_compatible("FE!N", "FE!N (feat. Playboi Carti)"));
      }
  
@@ -185,7 +262,7 @@ index 6bab6b1..fd36c51 100644
      #[test]
      fn bini_scorer_rejects_wrong_artist_duration_and_remixes() {
          let wrong_song = vec![json!({
-@@ -2653,6 +2755,45 @@ mod tests {
+@@ -2653,6 +2813,45 @@ mod tests {
          };
          let picked = pick_best_lyrics(Ok(spotify), vec![jittery]).unwrap();
          assert_eq!(picked.provider.as_deref(), Some("musixmatch"));
@@ -232,7 +309,7 @@ index 6bab6b1..fd36c51 100644
  
      #[test]
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
-index 585b80b..bc5e309 100644
+index 585b80b..9e0bf1b 100644
 --- a/crates/mystify/src/sung.rs
 +++ b/crates/mystify/src/sung.rs
 @@ -7,11 +7,19 @@ use rust_glass::{
@@ -290,7 +367,7 @@ index 585b80b..bc5e309 100644
      let mut last = start_ms + length;
      if syllables.is_empty() {
          let sung = (length as f32 * 0.9).min(LONGEST as f32);
-@@ -89,41 +102,79 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
+@@ -89,109 +102,184 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
          for (n, (at, c)) in text.char_indices().enumerate() {
              let before = std::mem::replace(&mut prev, c);
              if !c.is_whitespace() && (begins(at) || dense(c) || dense(before) && c.is_alphanumeric()) {
@@ -381,7 +458,26 @@ index 585b80b..bc5e309 100644
  fn smooth(x: f32) -> f32 {
      let x = x.clamp(0., 1.);
      x * x * (3. - 2. * x)
-@@ -131,67 +182,84 @@ fn smooth(x: f32) -> f32 {
+ }
++/// the value at `t` on an eased path through points in order of time.
++fn through(t: f32, points: [(f32, f32); 3]) -> f32 {
++    let n = points.partition_point(|p| p.0 <= t);
++    let Some(&(to, b)) = points.get(n) else { return points[2].1 };
++    let Some(&(from, a)) = n.checked_sub(1).map(|n| &points[n]) else { return points[0].1 };
++    lerp(a, b, smooth((t - from) / (to - from)))
++}
++/// where a damped spring is, `ms` after it began to follow `path`. it is worked
++/// out from the start every time, so seeking and slow frames look the same.
++fn chase(ms: f32, speed: f32, damping: f32, path: impl Fn(f32) -> f32) -> f32 {
++    let (mut x, mut v, mut t) = (path(0.), 0., 0.);
++    while t < ms {
++        let step = (ms - t).min(8.);
++        t += step;
++        v += (speed * speed * (path(t) - x) - 2. * damping * speed * v) * step / 1000.;
++        x += v * step / 1000.;
++    }
++    x
++}
  /// Where the light has come within a word, from 0 to 1, going through its syllables.
  fn progress(w: &Word, now: u64, place: impl Fn(usize) -> f32) -> f32 {
      let n = w.cues.partition_point(|c| c.1 <= now);
@@ -464,13 +560,14 @@ index 585b80b..bc5e309 100644
 -            // Words that fly by would only tremble.
 -            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
 -            out.push((w.start, Sung { lit, lift: 0.1 * up, grow: 0.018 * up, center: (left + right) * 0.5, glow: glow.fade(0.5 * up), reach: 0.26 }));
-+            // swells and rises for most of the word, then settles. every part
-+            // is as long as the word, so it suits slow and fast songs alike.
-+            let peak = time.max(200.) * 0.66;
-+            let up = smooth(since / peak);
-+            let back = smooth((since - peak) / (time * 0.34 + 250.));
-+            let swell = 0.04 * w.amp * (up - back);
-+            let (grow, lift) = if reduce_motion { (0., 0.) } else { (small * (1. - up) + swell, low * (1. - up) + swell) };
++            // swells and rises for most of the word, then settles. a soft spring
++            // follows that path, so it lags, overshoots a little and never jerks.
++            // the path is as long as the word, so it suits slow and fast songs alike.
++            let speed = (5000. / time.max(1.)).clamp(8., 14.);
++            let path = |rest: f32, at: f32, top: f32| {
++                chase(since, speed, 0.62, |ms| through(ms / time, [(0., rest), (at, top * w.amp), (1., 0.)]))
++            };
++            let (grow, lift) = if reduce_motion { (0., 0.) } else { (path(small, 0.65, 0.04), path(low, 0.85, 0.032)) };
 +            let shine = smooth(since / (time * 0.3).clamp(60., 250.)) * (1. - smooth((since - time * 0.6) / (time * 0.4).max(150.)));
 +            out.push((w.start, Sung { lit, lift, grow, center: (left + right) * 0.5, glow: glow.fade(0.25 * w.amp * shine), reach: 0.3 }));
              continue;
@@ -500,7 +597,7 @@ index 585b80b..bc5e309 100644
          }
      }
      out
-@@ -409,7 +477,7 @@ mod tests {
+@@ -409,7 +497,7 @@ mod tests {
          let w = words(&l, 12_000);
          // Two letters are not held for the seven seconds until the next word.
          assert_eq!(times(&w), [(0, 5, 1000, 1500), (6, 10, 1500, 2700), (11, 15, 9000, 9300)]);
@@ -509,7 +606,7 @@ index 585b80b..bc5e309 100644
          let kanji = line("夜に駆ける", 0, vec![cue(0, 0, None), cue(3, 300, None), cue(6, 600, None)]);
          assert_eq!(words(&kanji, 3000).len(), 3, "no spaces, so every cue is a word");
      }
-@@ -424,25 +492,45 @@ mod tests {
+@@ -424,25 +512,53 @@ mod tests {
      }
      #[test]
      fn it_repaints_only_while_something_moves() {
@@ -557,6 +654,14 @@ index 585b80b..bc5e309 100644
 +        assert!(!apart("नमस्ते") && apart("don’t") && apart("사랑"));
 +    }
 +    #[test]
++    fn a_word_swells_on_a_spring_and_settles() {
++        let path = |ms: f32| through(ms / 800., [(0., -0.04), (0.65, 0.04), (1., 0.)]);
++        let at = |ms| chase(ms, 8., 0.62, path);
++        assert_eq!(at(0.), -0.04);
++        assert!(at(100.) < 0. && at(650.) > 0.02);
++        assert!(at(1700.).abs() < 0.003);
++    }
++    #[test]
 +    fn the_light_waits_through_a_pause() {
 +        let w = words(&line("today", 0, vec![cue(0, 0, Some(200)), cue(2, 1000, Some(1400))]), 2000);
 +        let place = |at: usize| at as f32 / 5.;
@@ -565,18 +670,22 @@ index 585b80b..bc5e309 100644
      #[test]
      fn dots_stand_for_music_without_words() {
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
-index a945c51..5f1175a 100644
+index a945c51..c026413 100644
 --- a/crates/mystify/src/verse.rs
 +++ b/crates/mystify/src/verse.rs
-@@ -1,6 +1,7 @@
+@@ -1,8 +1,10 @@
  //! The drawer and the stage share the playback timeline and highlight settings.
  use super::*;
  use rust_glass::{
 +    paint::Sung,
      text::TextLayout,
-     widgets::scroll::{scroll_to, set_scroll_offset},
+-    widgets::scroll::{scroll_to, set_scroll_offset},
++    animation::Spring,
++    widgets::scroll::{scroll_position, scroll_to, set_scroll_offset},
  };
-@@ -101,15 +102,39 @@ impl Stack {
+ use mystify_core::readings::{self, LineReading};
+ use std::rc::Rc;
+@@ -101,15 +103,39 @@ impl Stack {
  }
  
  
@@ -593,7 +702,7 @@ index a945c51..5f1175a 100644
 +    }
 +    let sung = Sung {
 +        glow: color.fade((amount * 1.7).min(1.)),
-+        reach: 0.07 + 0.05 * steps.clamp(1, 3) as f32,
++        reach: 0.04 + 0.045 * steps.clamp(1, 5) as f32,
 +        ..Default::default()
 +    };
 +    (color.fade((1. - amount * 0.25).max(0.7)), sung)
@@ -624,7 +733,7 @@ index a945c51..5f1175a 100644
      }
  }
  
-@@ -631,7 +656,7 @@ impl Desk {
+@@ -631,7 +657,7 @@ impl Desk {
                              }
                              .lerp(WHITE, h)
                          } else {
@@ -633,7 +742,7 @@ index a945c51..5f1175a 100644
                          }
                      };
                      // Lines grow from here.
-@@ -648,10 +673,10 @@ impl Desk {
+@@ -648,10 +674,10 @@ impl Desk {
                      let Some(i) = line.line else {
                          if lit > 0.02 {
                              let side = if centered { 0. } else if l.is_rtl { -0.6 } else { 0.6 };
@@ -647,7 +756,7 @@ index a945c51..5f1175a 100644
                              }
                          }
                          continue;
-@@ -678,13 +703,17 @@ impl Desk {
+@@ -678,13 +704,17 @@ impl Desk {
                      let sung = !on && (active.is_some_and(|x| n < x) || (synced && now >= line.until));
                      let base_dim = shade(sung, h);
                      let dim = if standalone_bg { base_dim.fade(0.78) } else { base_dim };
@@ -668,7 +777,7 @@ index a945c51..5f1175a 100644
                              for l in &mut looks {
                                  (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
                              }
-@@ -705,7 +734,19 @@ impl Desk {
+@@ -705,7 +735,19 @@ impl Desk {
                              wake(ms)
                          }
                      } else {
@@ -678,7 +787,7 @@ index a945c51..5f1175a 100644
 +                        let wanted = if synced && !on && steps > 0 && !self.extra.reduce && !self.extra.eco
 +                            && !ui.ctx.theme.reduce_motion && ui.ctx.quality != Quality::Low && ui.ctx.time >= resume
 +                        {
-+                            (0.55 + 0.15 * steps as f32).min(0.9)
++                            (0.35 + 0.17 * steps as f32).min(0.95)
 +                        } else {
 +                            0.
 +                        };
@@ -689,7 +798,7 @@ index a945c51..5f1175a 100644
                          for (_, _, to, kana) in &ruby {
                              ui.painter().text_scaled(at + *to, kana, bright, scale, origin)
                          }
-@@ -726,7 +767,7 @@ impl Desk {
+@@ -726,7 +768,7 @@ impl Desk {
                          let bg_bright = bg_dim.lerp(bg_peak, bg_lit);
                          if synced && mode != LyricMode::Line && !bg_words.is_empty() && (on || lit > 0.01 || bg_sounding) {
                              let bg_glow = bg_peak.fade(if bg_sounding || on { 0.85 } else { lit * 0.7 });
@@ -698,7 +807,44 @@ index a945c51..5f1175a 100644
                              if !bg_sounding && !on {
                                  for l in &mut bg_looks {
                                      (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -823,7 +864,7 @@ fn render_lyric_progress() {
+@@ -749,17 +791,35 @@ impl Desk {
+                     Some(delay) => ui.ctx.request_repaint_after(delay),
+                 }
+             }
++            // the view glides to the next line and keeps its speed if another one
++            // starts on the way. touching the wheel stops it.
++            let glide = id.with("glide");
++            if ui.ctx.time < resume {
++                ui.ctx.set(glide, None::<(Spring, f32)>)
++            }
+             if follow {
+                 let y = (lead + (0..n).map(height).sum::<f32>() + (height(n) - b.height()) * 0.5).max(0.);
+                 if last.is_none() {
+                     set_scroll_offset(ui, "lines", vec2(0., y));
+                     ui.ctx.request_repaint()
+-                } else {
++                } else if ui.ctx.theme.reduce_motion || self.extra.reduce {
+                     scroll_to(ui, "lines", vec2(0., y))
++                } else {
++                    let spring = ui.ctx.try_get::<Option<(Spring, f32)>>(glide).flatten()
++                        .map_or_else(|| Spring::new(scroll_position(ui, "lines").y), |g| g.0);
++                    ui.ctx.set(glide, Some((spring, y)))
+                 }
+                 ui.ctx.set(id.with("last"), n);
+                 ui.ctx.set(manual, 0f64)
+             }
++            if let Some((mut spring, y)) = ui.ctx.try_get::<Option<(Spring, f32)>>(glide).flatten() {
++                let moving = spring.step_within(y, Tuning::new(0.7, 1.), ui.ctx.dt, 0.5);
++                set_scroll_offset(ui, "lines", vec2(0., spring.value));
++                ui.ctx.set(glide, moving.then_some((spring, y)));
++                if moving {
++                    ui.ctx.request_repaint()
++                }
++            }
+             true
+         });
+         if !done {
+@@ -823,7 +883,7 @@ fn render_lyric_progress() {
                  let layout = ui.layout_text(&line.words, &TextStyle::new(44.).weight(Weight::Bold));
                  for (i, ms) in [0, 250, 500, 2000].into_iter().enumerate() {
                      let p = vec2(236., 92. + 65. * i as f32);
