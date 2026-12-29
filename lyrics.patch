@@ -161,7 +161,7 @@ index 585b80b..d93773f 100644
 +        let step = span / count;
 +        for (n, (at, c)) in text[w.start..w.end].char_indices().enumerate() {
 -            let at = w.start + at;
-+            let at = w.start + offset;
++            let at = w.start + at;
              let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
 -            let center = (a + b) * 0.5;
 -            let x = if rtl { right - center } else { center - left } / width;
