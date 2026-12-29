@@ -78,13 +78,6 @@ index 585b80b..d93773f 100644
  fn smooth(x: f32) -> f32 {
      let x = x.clamp(0., 1.);
      x * x * (3. - 2. * x)
-@@ -137,6 +154,6 @@ fn progress(w: &Word, now: u64, place: impl Fn(usize) -> f32) -> f32 {
-     lerp(place(at), place(next), t.min(1.))
- }
- /// When the light gets to `x`, the reverse of [`progress`].
- fn moment(w: &Word, x: f32, place: impl Fn(usize) -> f32) -> f32 {
-     for (n, &(at, from)) in w.cues.iter().enumerate() {
-         let (next, until) = w.cues.get(n + 1).copied().unwrap_or((w.end, w.until));
 @@ -147,51 +164,70 @@ fn moment(w: &Word, x: f32, place: impl Fn(usize) -> f32) -> f32 {
      }
      w.until as f32
