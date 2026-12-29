@@ -138,3 +138,9 @@ index 3a4851f..7fead3e 100644
 +                            let mut bg_looks = looks(&bg_words, bg_text, &bg_layout, now, l.is_rtl, mode == LyricMode::Word, ui.ctx.theme.reduce_motion, bg_glow);
                              if !bg_sounding && !on {
                                  for l in &mut bg_looks {
+@@ -806,3 +822,3 @@
+                 for (i, ms) in [0, 250, 500, 2000].into_iter().enumerate() {
+                     let p = vec2(236., 92. + 65. * i as f32);
+-                    let looks = looks(&words, &line.words, &layout, ms, false, false, WHITE);
++                    let looks = looks(&words, &line.words, &layout, ms, false, false, false, WHITE);
+                     ui.painter().text_sung(p - layout.size * 0.5, &layout, [WHITE.fade(0.39), WHITE], 1., p, |byte| look_of(&looks, byte));
