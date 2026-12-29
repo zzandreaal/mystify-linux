@@ -23,6 +23,6 @@ GitHub checks daily for a new Mystify version and builds it automatically.
 - Copyright (c) 2026 Rustify contributors
 - Playback resources from [SpotiRip-Lossless](https://github.com/mcbabel/SpotiRip-Lossless), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), non-commercial
 
-The Mystify source code is under the MIT license; see [LICENSE](LICENSE). The MIT notice does not replace or relicense third-party resources. Playback resources from [SpotiRip-Lossless](https://github.com/mcbabel/SpotiRip-Lossless) are separately licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and are subject to its non-commercial and ShareAlike terms.
+The Mystify source code is under the MIT license; see [LICENSE](LICENSE). Third-party playback resources remain under their own terms; see the SpotiRip-Lossless credit above.
 
 Not affiliated with Spotify. Use at your own risk.
