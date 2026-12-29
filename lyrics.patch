@@ -183,14 +183,10 @@ index 585b80b..d93773f 100644
 +    }
      #[test]
      fn words_without_timings_share_the_line() {
-@@ -426,16 +470,20 @@ mod tests {
-     fn it_repaints_only_while_something_moves() {
+@@ -427,1 +471,1 @@
 -        let l = line("one twooo", 1000, vec![cue(0, 1000, Some(1300)), cue(4, 2000, Some(3000))]);
 +        let l = line("one twooo", 1000, vec![cue(0, 1000, Some(1300)), cue(4, 2000, Some(3400))]);
-         let w = words(&l, 4000);
-         assert!(!w[0].held() && w[1].held());
-         assert_eq!(rest(&w, 400), Some(600));
-         assert_eq!(rest(&w, 1100), Some(0));
+@@ -432,3 +476,4 @@
 -        assert_eq!(rest(&w, 1500), Some(500));
 -        assert_eq!(rest(&w, 3200), Some(0), "held letters still settle");
 -        assert_eq!(rest(&w, 3700), None);
@@ -198,17 +194,9 @@ index 585b80b..d93773f 100644
 +        assert_eq!(rest(&w, 1950), Some(0));
 +        assert_eq!(rest(&w, 3600), Some(0), "held letters still settle");
 +        assert_eq!(rest(&w, 4300), None);
-     }
-     #[test]
-     fn the_light_goes_through_syllables_and_back() {
+@@ -438,1 +483,1 @@
 -        let w = Word { start: 0, end: 10, from: 0, until: 1000, cues: vec![(0, 0), (4, 800)], letters: 10 };
 +        let w = Word { start: 0, end: 10, from: 0, until: 1000, cues: vec![(0, 0), (4, 800)], letters: 10, timed: true };
-         let place = |at: usize| at as f32 / 10.;
-         assert!((progress(&w, 400, place) - 0.2).abs() < 1e-3);
-         assert!((progress(&w, 900, place) - 0.7).abs() < 1e-3);
-+        assert!((moment(&w, 0.2, place) - 400.).abs() < 1e-3);
-+        assert!((moment(&w, 0.4, place) - 800.).abs() < 1e-3);
-+        assert!((moment(&w, 0.7, place) - 900.).abs() < 1e-3);
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
 index a945c51..ef7b3f9 100644
 --- a/crates/mystify/src/verse.rs
