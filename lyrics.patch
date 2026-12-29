@@ -42,6 +42,16 @@ index 585b80b..88285b0 100644
 +            // Fade the whole word in together instead of sweeping a highlight across it.
 +            Lit::Part(smooth((now as f32 - w.from as f32) / RISE as f32))
          };
+@@ -180,4 +180,8 @@
+         if !held {
+             // Words that fly by would only tremble.
+-            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
++            let up = if now < w.until {
++                (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.)
++            } else {
++                0.
++            };
+             out.push((w.start, Sung { lit, lift: 0.1 * up, grow: 0.018 * up, center: (left + right) * 0.5, glow: glow.fade(0.5 * up), reach: 0.26 }));
 @@ -188,8 +205,19 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
              let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
              let center = (a + b) * 0.5;
