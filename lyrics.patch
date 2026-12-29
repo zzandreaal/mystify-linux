@@ -91,7 +91,7 @@ index 3a4851f..7fead3e 100644
 -                            dots(ui, origin + vec2(side * size, 0.), size, part, lit, shade(false, 0.), self.extra.reduce);
 +                            dots(ui, origin + vec2(side * size, 0.), size, part, lit, shade(false, 0.), self.extra.reduce || ui.ctx.theme.reduce_motion);
                              if on {
-                                 wake(if self.extra.reduce { 100 } else { 0 })
+                                 wake(if self.extra.reduce || ui.ctx.theme.reduce_motion { 100 } else { 0 })
 @@ -664,7 +664,7 @@
                      if synced && mode != LyricMode::Line && (on || lit > 0.01) {
                          let glow = peak.fade(if on { 1. } else { lit });
