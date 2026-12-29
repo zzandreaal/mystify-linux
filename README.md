@@ -4,8 +4,7 @@ Unofficial Linux builds of [Mystify](https://github.com/Angelydapeely56/Mystify)
 
 ## Changes
 - Surrounding lyric lines receive a soft-focus treatment
-- A soft light moves through words as they swell and settle
-- Words held for a second or more animate letter by letter (needs word-timed lyrics)
+- A clean light sweeps through words, and each one lifts as it is sung (needs word-timed lyrics)
 - Instrumental-break dots hop in turn, then shrink away
 - Word timings from the community AMLL TTML DB, when it has the exact track (the track ID is looked up on GitHub)
 
