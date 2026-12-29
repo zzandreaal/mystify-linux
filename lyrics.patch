@@ -92,14 +92,10 @@ index 3a4851f..7fead3e 100644
          ui.painter().fill(Rect::from_center_size(c, Vec2::splat(r * 2.)), r, dim.lerp(WHITE, x * x * (3. - 2. * x)).fade(shown))
      }
  }
-@@ -631,7 +647,7 @@
-                     let Some(i) = line.line else {
-                         if lit > 0.02 {
-                             let side = if centered { 0. } else if l.is_rtl { -0.6 } else { 0.6 };
-                             let part = now.saturating_sub(line.from) as f32 / (line.until - line.from).max(1) as f32;
+@@ -635,1 +651,1 @@
 -                            dots(ui, origin + vec2(side * size, 0.), size, part, lit, shade(false, 0.), self.extra.reduce);
 +                            dots(ui, origin + vec2(side * size, 0.), size, part, lit, shade(false, 0.), self.extra.reduce || ui.ctx.theme.reduce_motion);
-                             if on {
+@@ -637,1 +653,1 @@
 -                                wake(if self.extra.reduce { 100 } else { 0 })
 +                                wake(if self.extra.reduce || ui.ctx.theme.reduce_motion { 100 } else { 0 })
 @@ -667,6 +683,6 @@
