@@ -309,7 +309,7 @@ index 6bab6b1..1e2f449 100644
  
      #[test]
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
-index 585b80b..9e0bf1b 100644
+index 585b80b..af2feab 100644
 --- a/crates/mystify/src/sung.rs
 +++ b/crates/mystify/src/sung.rs
 @@ -7,11 +7,19 @@ use rust_glass::{
@@ -417,7 +417,7 @@ index 585b80b..9e0bf1b 100644
 +        }
 +        let &(_, cue, end) = w.cues.last().expect("a word has a cue");
 +        // without an end the word may be followed by a pause that is not part of it.
-+        let guess = 500 + 350 * w.letters as u64;
++        let guess = 300 + 200 * w.letters as u64;
 +        let until = if end > 0 {
 +            // a line's own end is sometimes earlier than its last word's.
 +            w.hold = HELD;
@@ -597,11 +597,13 @@ index 585b80b..9e0bf1b 100644
          }
      }
      out
-@@ -409,7 +497,7 @@ mod tests {
+@@ -408,8 +496,8 @@ mod tests {
+         let l = line("uh-uh да ну", 1000, vec![cue(0, 1000, None), cue(3, 1200, None), cue(6, 1500, None), cue(11, 9000, Some(9300))]);
          let w = words(&l, 12_000);
          // Two letters are not held for the seven seconds until the next word.
-         assert_eq!(times(&w), [(0, 5, 1000, 1500), (6, 10, 1500, 2700), (11, 15, 9000, 9300)]);
+-        assert_eq!(times(&w), [(0, 5, 1000, 1500), (6, 10, 1500, 2700), (11, 15, 9000, 9300)]);
 -        assert_eq!(w[0].cues, [(0, 1000), (3, 1200)]);
++        assert_eq!(times(&w), [(0, 5, 1000, 1500), (6, 10, 1500, 2200), (11, 15, 9000, 9300)]);
 +        assert_eq!(w[0].cues, [(0, 1000, 0), (3, 1200, 0)]);
          let kanji = line("夜に駆ける", 0, vec![cue(0, 0, None), cue(3, 300, None), cue(6, 600, None)]);
          assert_eq!(words(&kanji, 3000).len(), 3, "no spaces, so every cue is a word");
@@ -645,8 +647,8 @@ index 585b80b..9e0bf1b 100644
 +        let w = words(&line("hey", 0, vec![cue(0, 0, Some(2000))]), 500);
 +        assert_eq!(w[0].until, 2000);
 +        // no ends: a word lasts up to one that follows closely, and may be held.
-+        let w = words(&line("love you", 0, vec![cue(0, 0, None), cue(5, 1700, None)]), 9000);
-+        assert_eq!(w[0].until, 1700);
++        let w = words(&line("love you", 0, vec![cue(0, 0, None), cue(5, 1600, None)]), 9000);
++        assert_eq!(w[0].until, 1600);
 +        assert!(w[0].held() && !w[1].held());
 +        // japanese with one space keeps its cues apart.
 +        let w = words(&line("夜に 駆ける", 0, vec![cue(0, 0, None), cue(3, 200, None), cue(7, 400, None)]), 3000);
@@ -670,7 +672,7 @@ index 585b80b..9e0bf1b 100644
      #[test]
      fn dots_stand_for_music_without_words() {
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
-index a945c51..c026413 100644
+index a945c51..f84e3c4 100644
 --- a/crates/mystify/src/verse.rs
 +++ b/crates/mystify/src/verse.rs
 @@ -1,8 +1,10 @@
@@ -756,7 +758,7 @@ index a945c51..c026413 100644
                              }
                          }
                          continue;
-@@ -678,13 +704,17 @@ impl Desk {
+@@ -678,13 +704,19 @@ impl Desk {
                      let sung = !on && (active.is_some_and(|x| n < x) || (synced && now >= line.until));
                      let base_dim = shade(sung, h);
                      let dim = if standalone_bg { base_dim.fade(0.78) } else { base_dim };
@@ -767,7 +769,10 @@ index a945c51..c026413 100644
 +                    let peak = WHITE.fade(0.84);
                      let bright = dim.lerp(peak, if on { 1. } else { lit.max(if flat { 0. } else { h * 0.5 }) });
                      // The last letters settle while the next line begins.
-                     if synced && mode != LyricMode::Line && (on || lit > 0.01) {
+-                    if synced && mode != LyricMode::Line && (on || lit > 0.01) {
++                    // without word timings the whole line lights up, as made up
++                    // times rush and drag behind the singer.
++                    if synced && mode != LyricMode::Line && !lyric.syllables.is_empty() && (on || lit > 0.01) {
                          let glow = peak.fade(if on { 1. } else { lit });
 -                        let mut looks = looks(&line.words, words, &main, now, l.is_rtl, mode == LyricMode::Word, glow);
 -                        if !on {
@@ -777,7 +782,7 @@ index a945c51..c026413 100644
                              for l in &mut looks {
                                  (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
                              }
-@@ -705,7 +735,19 @@ impl Desk {
+@@ -705,7 +737,19 @@ impl Desk {
                              wake(ms)
                          }
                      } else {
@@ -798,7 +803,7 @@ index a945c51..c026413 100644
                          for (_, _, to, kana) in &ruby {
                              ui.painter().text_scaled(at + *to, kana, bright, scale, origin)
                          }
-@@ -726,7 +768,7 @@ impl Desk {
+@@ -726,7 +770,7 @@ impl Desk {
                          let bg_bright = bg_dim.lerp(bg_peak, bg_lit);
                          if synced && mode != LyricMode::Line && !bg_words.is_empty() && (on || lit > 0.01 || bg_sounding) {
                              let bg_glow = bg_peak.fade(if bg_sounding || on { 0.85 } else { lit * 0.7 });
@@ -807,7 +812,7 @@ index a945c51..c026413 100644
                              if !bg_sounding && !on {
                                  for l in &mut bg_looks {
                                      (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -749,17 +791,35 @@ impl Desk {
+@@ -749,17 +793,35 @@ impl Desk {
                      Some(delay) => ui.ctx.request_repaint_after(delay),
                  }
              }
@@ -844,7 +849,7 @@ index a945c51..c026413 100644
              true
          });
          if !done {
-@@ -823,7 +883,7 @@ fn render_lyric_progress() {
+@@ -823,7 +885,7 @@ fn render_lyric_progress() {
                  let layout = ui.layout_text(&line.words, &TextStyle::new(44.).weight(Weight::Bold));
                  for (i, ms) in [0, 250, 500, 2000].into_iter().enumerate() {
                      let p = vec2(236., 92. + 65. * i as f32);
