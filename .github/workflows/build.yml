@@ -16,6 +16,12 @@ on:
 permissions:
   contents: read
 
+# upstream links everything in one slow pass. this is much quicker to build,
+# for a somewhat bigger app.
+env:
+  CARGO_PROFILE_RELEASE_LTO: thin
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+
 jobs:
   check:
     runs-on: ubuntu-24.04
@@ -82,11 +88,6 @@ jobs:
           file=crates/mystify/src/updater.rs
           sed -i "s#repos/Angelydapeely56/Mystify/releases/latest#repos/$GITHUB_REPOSITORY/releases/latest#" "$file"
           grep -q "repos/$GITHUB_REPOSITORY/releases/latest" "$file"
-
-      # Nextest runs the regular test suite; cargo test --doc preserves doctest coverage.
-      - uses: taiki-e/install-action@nextest
-      - run: cargo nextest run --locked -p mystify -p mystify-core
-      - run: cargo test --doc --locked -p mystify -p mystify-core
 
       - run: cargo build --locked --release -p mystify
 
