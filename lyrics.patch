@@ -83,7 +83,7 @@ index 3a4851f..7fead3e 100644
          ui.painter().fill(Rect::from_center_size(c, Vec2::splat(r * 2.)), r, dim.lerp(WHITE, x * x * (3. - 2. * x)).fade(shown))
      }
  }
-@@ -632,8 +632,8 @@
+@@ -631,7 +647,7 @@
                      let Some(i) = line.line else {
                          if lit > 0.02 {
                              let side = if centered { 0. } else if l.is_rtl { -0.6 } else { 0.6 };
@@ -93,7 +93,7 @@ index 3a4851f..7fead3e 100644
                              if on {
 -                                wake(if self.extra.reduce { 100 } else { 0 })
 +                                wake(if self.extra.reduce || ui.ctx.theme.reduce_motion { 100 } else { 0 })
-@@ -664,6 +664,6 @@
+@@ -667,6 +683,6 @@
                      if synced && mode != LyricMode::Line && (on || lit > 0.01) {
                          let glow = peak.fade(if on { 1. } else { lit });
 -                        let mut looks = looks(&line.words, words, &main, now, l.is_rtl, mode == LyricMode::Word, glow);
@@ -101,7 +101,7 @@ index 3a4851f..7fead3e 100644
                          if !on {
                              for l in &mut looks {
                                  (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -707,6 +707,6 @@
+@@ -710,6 +726,6 @@
                          if synced && mode != LyricMode::Line && !bg_words.is_empty() && (on || lit > 0.01 || bg_sounding) {
                              let bg_glow = bg_peak.fade(if bg_sounding || on { 0.85 } else { lit * 0.7 });
 -                            let mut bg_looks = looks(&bg_words, bg_text, &bg_layout, now, l.is_rtl, mode == LyricMode::Word, bg_glow);
@@ -109,7 +109,7 @@ index 3a4851f..7fead3e 100644
                              if !bg_sounding && !on {
                                  for l in &mut bg_looks {
                                      (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -688,7 +703,19 @@ impl Desk {
+@@ -688,7 +704,19 @@ impl Desk {
                              wake(ms)
                          }
                      } else {
