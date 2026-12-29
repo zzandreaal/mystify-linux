@@ -10,7 +10,7 @@ index 585b80b..54068b5 100644
 +const HELD: u64 = 1200;
  /// A held letter settles this long after it was sung.
  const SETTLE: u64 = 700;
-+/// Other words come back down this long after they were sung.
++/// other words come back down this long after they were sung.
 +const FALL: u64 = 500;
  /// How fast a word lights up where that happens at once.
 -const RISE: u64 = 140;
@@ -22,7 +22,7 @@ index 585b80b..54068b5 100644
      /// First byte and time of its syllables.
      cues: Vec<(usize, u64)>,
      letters: usize,
-+    /// The lyrics say when it ends; it is not a guess.
++    /// the lyrics say when it ends; it is not a guess.
 +    timed: bool,
  }
  impl Word {
@@ -80,7 +80,7 @@ index 585b80b..54068b5 100644
 -            // Words that fly by would only tremble.
 -            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
 -            out.push((w.start, Sung { lit, lift: 0.1 * up, grow: 0.018 * up, center: (left + right) * 0.5, glow: glow.fade(0.5 * up), reach: 0.26 }));
-+            // Eases up, stays while sung and comes down softly. Short words barely move.
++            // eases up, stays while sung and comes down softly. short words barely move.
 +            let up = if reduce_motion { 0. } else { smooth(since / 350.) * (1. - smooth((since - time) / FALL as f32)) };
 +            out.push((w.start, Sung { lit, lift: 0.05 * up, grow: 0.012 * up, center: (left + right) * 0.5, glow: glow.fade(0.5 * up), reach: 0.3 }));
              continue;
@@ -93,7 +93,7 @@ index 585b80b..54068b5 100644
 -            let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
 -            let up = rise * (1. - smooth((now as f32 - t - 120.) / (SETTLE as f32 - 120.)));
 -            out.push((at, Sung { lit, lift: 0.12 * up, grow: 0.03 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
-+            // A slow wave: each letter swells as the singing reaches it and settles after.
++            // a slow wave: each letter swells as the singing reaches it and settles after.
 +            let rise = smooth((now as f32 - (t - 250.).max(w.from as f32)) / 380.);
 +            let up = if reduce_motion { 0. } else { rise * (1. - smooth((now as f32 - t - 150.) / (SETTLE as f32 - 150.))) };
 +            out.push((at, Sung { lit, lift: 0.07 * up, grow: 0.03 * up, center, glow: glow.fade(up), reach: 0.4 }))
@@ -141,7 +141,7 @@ index 3a4851f..bbdec2c 100644
  }
  
  
-+/// Turns a line that waits into a soft copy of itself.
++/// turns a line that waits into a soft copy of itself.
 +fn soft(color: Color, amount: f32, steps: usize) -> (Color, Sung) {
 +    if amount < 0.02 {
 +        return (color, Sung::default());
@@ -162,7 +162,7 @@ index 3a4851f..bbdec2c 100644
 -        let hop = if still { 0. } else { (x * std::f32::consts::PI).sin() };
 -        let c = at + vec2((k as f32 - 1.) * size * 0.46, -hop * size * 0.14);
 -        let r = r * (1. + hop * 0.22) * shown;
-+        // Each dot swells gently as it lights up, without hopping.
++        // each dot swells gently as it lights up, without hopping.
 +        let swell = if still { 0. } else { x * x * (3. - 2. * x) };
 +        let c = at + vec2((k as f32 - 1.) * size * 0.46, 0.);
 +        let r = r * (0.85 + swell * 0.3) * shown;
@@ -195,7 +195,7 @@ index 3a4851f..bbdec2c 100644
                          }
                      } else {
 -                        ui.painter().text_scaled(at, &main, bright, scale, origin);
-+                        // Lines further from the singing are less sharp, until pointed at or scrolled.
++                        // lines further from the singing are less sharp, until pointed at or scrolled.
 +                        let steps = active.map_or(0, |x| x.abs_diff(n));
 +                        let wanted = if synced && !on && steps > 0 && !self.extra.reduce && !self.extra.eco
 +                            && !ui.ctx.theme.reduce_motion && ui.ctx.quality != Quality::Low && ui.ctx.time >= resume
