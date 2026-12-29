@@ -29,36 +29,13 @@ index 585b80b..88285b0 100644
              let lit = Lit::Part(if now < w.from { 0. } else { 1. });
              out.push((w.start, Sung { lit, ..Default::default() }));
              continue;
-@@ -178,18 +180,25 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+@@ -178,4 +180,5 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, whole: bool, glow: Color) -> Vec<(usize, Sung)> {
              let soft = (width * 0.1).clamp(em * 0.1, em * 0.45);
              let on = progress(w, now, place) * (width + 2. * soft) - soft;
 -            if rtl { Lit::Edge { at: right - on, soft: -soft } } else { Lit::Edge { at: left + on, soft } }
 +            // Fade the whole word in together instead of sweeping a highlight across it.
 +            Lit::Part(smooth((now as f32 - w.from as f32) / RISE as f32))
          };
-         if !held {
--            // Words that fly by would only tremble.
--            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
--            out.push((w.start, Sung { lit, lift: 0.1 * up, grow: 0.018 * up, center: (left + right) * 0.5, glow: glow.fade(0.5 * up), reach: 0.26 }));
-+            // Eases up, stays while sung and comes down softly. Short words barely move.
-+            let up = smooth(since / 350.) * (1. - smooth((since - time) / FALL as f32));
-+            out.push((w.start, Sung { lit, lift: 0.06 * up, grow: 0.015 * up, center: (left + right) * 0.5, glow: glow.fade(0.6 * up), reach: 0.3 }));
-             continue;
-         }
-         for (at, c) in text[w.start..w.end].char_indices() {
-             let at = w.start + at;
-             let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
-             let center = (a + b) * 0.5;
-+            // Stagger each letter individually as the karaoke highlight reaches it.
-+            let x = if rtl { right - center } else { center - left } / width;
-+            let t = moment(w, x, place);
-+            let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
-+            let up = rise * (1. - smooth((now as f32 - t - 120.) / (SETTLE as f32 - 120.)));
-+            out.push((at, Sung { lit, lift: 0.12 * up, grow: 0.03 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }));
-         }
-     }
-     out
- }
 @@ -429,7 +431,8 @@ mod tests {
          assert!(!w[0].held() && w[1].held());
          assert_eq!(rest(&w, 400), Some(600));
