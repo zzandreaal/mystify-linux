@@ -19,6 +19,10 @@ The blur is off when reduced motion or energy saver is on.
 GitHub checks daily for a new Mystify version and builds it automatically.
 
 ## Credits
-Mystify is by its original developer, under the [MIT license](https://github.com/Angelydapeely56/Mystify/blob/main/LICENSE). Some bundled resources have [separate non-commercial terms](https://github.com/Angelydapeely56/Mystify/blob/main/crates/mystify-core/src/playplay/data/NOTICE.md).
+- [Mystify](https://github.com/Angelydapeely56/Mystify): Copyright (c) 2026 Mystify contributors
+- Copyright (c) 2026 Rustify contributors
+- Playback resources from [SpotiRip-Lossless](https://github.com/mcbabel/SpotiRip-Lossless), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), non-commercial
+
+Mystify's code is under the MIT license, see [LICENSE](LICENSE).
 
 Not affiliated with Spotify. Use at your own risk.
