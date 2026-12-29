@@ -22,7 +22,7 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
      /// First byte and time of its syllables.
      cues: Vec<(usize, u64)>,
      letters: usize,
-+    /// the lyrics say when it ends; it is not a guess.
++    /// Whether the source supplied timing cues; the word end may still be estimated.
 +    timed: bool,
  }
  impl Word {
@@ -76,7 +76,7 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
  fn smooth(x: f32) -> f32 {
      let x = x.clamp(0., 1.);
      x * x * (3. - 2. * x)
-@@ -147,40 +162,50 @@
+@@ -147,51 +162,112 @@
      }
      w.until as f32
  }
@@ -88,7 +88,11 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
      let mut out = Vec::with_capacity(words.len() + 8);
      let em = l.font_size;
 +    // words that wait sit a little small and low.
-+    let (small, low) = if reduce_motion { (0., 0.) } else { (-0.04, -0.012) };
++    let (small, low) = if reduce_motion {
++        (0., 0.)
++    } else {
++        (-0.04, -0.012)
++    };
      for w in words {
 -        let held = w.held() && !whole;
 -        if now < w.from || now >= w.until + if held { SETTLE } else { 0 } {
@@ -133,33 +137,77 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
 +            // swells and rises, then settles back, both on a spring.
 +            let peak = time.max(300.) * 0.66;
 +            let (up, back) = (spring(since, 0.6), spring(since - peak, 0.6));
-+            let (grow, lift) = if reduce_motion { (0., 0.) } else {
-+                (small * (1. - up) + 0.04 * (up - back), low * (1. - up) + 0.04 * (up - back))
++            let (grow, lift) = if reduce_motion {
++                (0., 0.)
++            } else {
++                (
++                    small * (1. - up) + 0.04 * (up - back),
++                    low * (1. - up) + 0.04 * (up - back),
++                )
 +            };
-+            let shine = smooth(since / 150.) * (1. - smooth((since - time * 0.6) / (time * 0.4).max(150.)));
-+            out.push((w.start, Sung { lit, lift, grow, center: (left + right) * 0.5, glow: glow.fade(0.25 * shine), reach: 0.3 }));
++            let shine = if reduce_motion {
++                0.
++            } else {
++                smooth(since / 150.) * (1. - smooth((since - time * 0.6) / (time * 0.4).max(150.)))
++            };
++            out.push((
++                w.start,
++                Sung {
++                    lit,
++                    lift,
++                    grow,
++                    center: (left + right) * 0.5,
++                    glow: glow.fade(0.25 * shine),
++                    reach: 0.3,
++                },
++            ));
              continue;
          }
          for (at, c) in text[w.start..w.end].char_indices() {
-@@ -189,9 +214,14 @@
+             let at = w.start + at;
+             let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
              let center = (a + b) * 0.5;
-             let x = if rtl { right - center } else { center - left } / width;
+-            let x = if rtl { right - center } else { center - left } / width;
++            let x = if rtl {
++                (right - center) / width
++            } else {
++                (center - left) / width
++            };
              let t = moment(w, x, place);
 -            let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
 -            let up = rise * (1. - smooth((now as f32 - t - 120.) / (SETTLE as f32 - 120.)));
 -            out.push((at, Sung { lit, lift: 0.12 * up, grow: 0.03 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
 +            let own = now as f32 - (t - 180.).max(w.from as f32);
 +            let (up, back) = (spring(own, 0.85), spring(own - SETTLE as f32, 0.85));
-+            let (grow, lift) = if reduce_motion { (0., 0.) } else {
-+                (small * (1. - up) + 0.11 * (up - back), low * (1. - up) + 0.06 * (up - back))
++            let (grow, lift) = if reduce_motion {
++                (0., 0.)
++            } else {
++                (
++                    small * (1. - up) + 0.11 * (up - back),
++                    low * (1. - up) + 0.06 * (up - back),
++                )
 +            };
 +            // the glow trails behind the singing and fades slowly.
-+            let shine = smooth(own / 200.) * (1. - smooth((own - SETTLE as f32) / 600.));
-+            out.push((at, Sung { lit, lift, grow, center: (a + b) * 0.5, glow: glow.fade(0.6 * shine), reach: 0.45 }))
++            let shine = if reduce_motion {
++                0.
++            } else {
++                smooth(own / 200.) * (1. - smooth((own - SETTLE as f32) / 600.))
++            };
++            out.push((
++                at,
++                Sung {
++                    lit,
++                    lift,
++                    grow,
++                    center: (a + b) * 0.5,
++                    glow: glow.fade(0.6 * shine),
++                    reach: 0.45,
++                },
++            ))
          }
      }
      out
-@@ -414,6 +444,20 @@
+@@ -414,6 +490,20 @@
          assert_eq!(words(&kanji, 3000).len(), 3, "no spaces, so every cue is a word");
      }
      #[test]
@@ -180,7 +228,7 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
      fn words_without_timings_share_the_line() {
          let w = words(&line("ab cdef gh", 1000, vec![]), 2000);
          assert_eq!(times(&w), [(0, 2, 1000, 1540), (3, 7, 1540, 2440), (8, 10, 2440, 2800)]);
-@@ -424,18 +468,19 @@
+@@ -424,18 +514,19 @@
      }
      #[test]
      fn it_repaints_only_while_something_moves() {
