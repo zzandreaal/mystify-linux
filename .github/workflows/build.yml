@@ -62,7 +62,7 @@ jobs:
           persist-credentials: false
 
       # stops here if the patch no longer fits, rather than guessing where it goes.
-      - run: git apply _own/lyrics.patch
+      - run: git apply --verbose _own/lyrics.patch
 
       - uses: dtolnay/rust-toolchain@stable
 
