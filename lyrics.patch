@@ -408,3 +408,57 @@ diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
                      ui.painter().text_sung(p - layout.size * 0.5, &layout, [WHITE.fade(0.39), WHITE], 1., p, |byte| look_of(&looks, byte));
                  }
              });
+diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.rs
+--- a/crates/mystify-core/src/lyrics.rs
++++ b/crates/mystify-core/src/lyrics.rs
+@@ -995,6 +995,8 @@
+     let norm = normalize_match_name(raw);
+     const TAGS: &[(&str, &str)] = &[
+         ("remix", "remix"),
++        ("remaster", "remastered"),
++        ("remastered", "remastered"),
+         ("mixed", "mixed"),
+         ("dj mix", "mixed"),
+         ("live", "live"),
+@@ -1104,7 +1106,7 @@
+     let cand_tags = version_tags(candidate_album);
+     let want_title_tags = version_tags(wanted_title);
+     let want_album_tags = version_tags(wanted_album);
+-    for bad in ["mixed", "cover", "karaoke", "instrumental"] {
++    for bad in ["mixed", "cover", "karaoke", "instrumental", "remastered"] {
+         if cand_tags.contains(&bad)
+             && !want_title_tags.contains(&bad)
+             && !want_album_tags.contains(&bad)
+@@ -2437,6 +2439,32 @@
+     }
+ 
+     #[test]
++    fn remastered_lyric_candidates_do_not_match_original_recordings() {
++        assert!(!titles_compatible(
++            "Cowboys and Angels",
++            "Cowboys and Angels (2010 Remaster)",
++        ));
++        assert!(!titles_compatible(
++            "Cowboys and Angels",
++            "Cowboys and Angels (2010 Remastered Version)",
++        ));
++        assert!(titles_compatible(
++            "Cowboys and Angels (2010 Remastered Version)",
++            "Cowboys and Angels (2010 Remastered Version)",
++        ));
++        assert!(album_is_unwanted_variant(
++            "Cowboys and Angels",
++            "",
++            "Ladies & Gentlemen (2010 Remastered)",
++        ));
++        assert!(!album_is_unwanted_variant(
++            "Cowboys and Angels",
++            "Listen Without Prejudice Vol. 1 (2010 Remastered)",
++            "Listen Without Prejudice Vol. 1 (2010 Remastered)",
++        ));
++    }
++
++    #[test]
+     fn bini_scorer_rejects_wrong_artist_duration_and_remixes() {
+         let wrong_song = vec![json!({
+             "track_name": "Completely Different",
