@@ -509,7 +509,7 @@ diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.
      let res_median = residuals[residuals.len() / 2];
      let res_p80 = residuals[(residuals.len() * 4 / 5).min(residuals.len() - 1)];
      if res_median > 600 || res_p80 > 1_100 {
-@@ -2652,6 +2662,36 @@ fn auto_aligns_constant_master_offset_and_rejects_jittery_sync() {
+@@ -2652,6 +2662,42 @@ fn auto_aligns_constant_master_offset_and_rejects_jittery_sync() {
          let picked = pick_best_lyrics(Ok(spotify), vec![jittery]).unwrap();
          assert_eq!(picked.provider.as_deref(), Some("musixmatch"));
 +
@@ -521,9 +521,12 @@ diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.
 +                ("Line two", 20_000, false, None),
 +                ("Repeated phrase A", 30_000, false, None),
 +                ("Repeated phrase B", 40_000, false, None),
-+                ("Repeated phrase C", 50_000, false, None),
-+                ("Line six", 100_000, false, None),
-+                ("Line seven", 130_000, false, None),
++                ("Line five", 100_000, false, None),
++                ("Line six", 110_000, false, None),
++                ("Line seven", 120_000, false, None),
++                ("Line eight", 140_000, false, None),
++                ("Line nine", 150_000, false, None),
++                ("Line ten", 160_000, false, None),
 +                ("Final line", 170_000, false, None),
 +            ],
 +        );
@@ -536,9 +539,12 @@ diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.
 +                    ("Line two", 20_000, true, None),
 +                    ("Repeated phrase A", 40_000, true, None),
 +                    ("Repeated phrase B", 50_000, true, None),
-+                    ("Repeated phrase C", 60_000, true, None),
-+                    ("Line six", 100_000, true, None),
-+                    ("Line seven", 130_000, true, None),
++                    ("Line five", 100_000, true, None),
++                    ("Line six", 110_000, true, None),
++                    ("Line seven", 120_000, true, None),
++                    ("Line eight", 140_000, true, None),
++                    ("Line nine", 150_000, true, None),
++                    ("Line ten", 160_000, true, None),
 +                    ("Final line", 170_000, true, None),
 +                ],
 +            ),
