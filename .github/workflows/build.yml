@@ -1,11 +1,6 @@
-
 name: Build Mystify for Linux
 
 on:
-  push:
-    paths:
-      - 'lyrics.patch'
-      - '.github/workflows/build.yml'
   workflow_dispatch:
     inputs:
       rebuild:
@@ -31,7 +26,7 @@ jobs:
       - id: v
         env:
           GH_TOKEN: ${{ github.token }}
-          REBUILD: ${{ inputs.rebuild || github.event_name == 'push' }}
+          REBUILD: ${{ inputs.rebuild }}
         run: |
           tag=$(gh api repos/Angelydapeely56/Mystify/releases/latest --jq .tag_name)
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected tag: $tag"; exit 1; }
