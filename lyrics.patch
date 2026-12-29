@@ -83,8 +83,9 @@ index 3a4851f..7fead3e 100644
      text::TextLayout,
      widgets::scroll::{scroll_to, set_scroll_offset},
  };
-@@ -84,13 +85,28 @@ impl Stack {
+@@ -84,14 +85,29 @@ impl Stack {
  }
+ 
  
 +/// Turns a line that waits into a soft copy of itself.
 +fn soft(color: Color, amount: f32, steps: usize) -> (Color, Sung) {
