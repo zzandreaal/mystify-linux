@@ -83,8 +83,8 @@ jobs:
           sed -i "s#repos/Angelydapeely56/Mystify/releases/latest#repos/$GITHUB_REPOSITORY/releases/latest#" "$file"
           grep -q "repos/$GITHUB_REPOSITORY/releases/latest" "$file"
 
-      # Run tests with release-profile dependencies so the following release build can reuse them.
-      - run: cargo test --locked --release -p mystify -p mystify-core
+      # Run the full test suite with debug assertions enabled.
+      - run: cargo test --locked -p mystify -p mystify-core
 
       - run: cargo build --locked --release -p mystify
 
