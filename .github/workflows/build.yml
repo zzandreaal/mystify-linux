@@ -83,7 +83,7 @@ jobs:
           sed -i "s#repos/Angelydapeely56/Mystify/releases/latest#repos/$GITHUB_REPOSITORY/releases/latest#" "$file"
           grep -q "repos/$GITHUB_REPOSITORY/releases/latest" "$file"
 
-      - run: cargo test --locked -p mystify
+      - run: cargo test --locked -p mystify -p mystify-core
 
       - run: cargo build --locked --release -p mystify
 
