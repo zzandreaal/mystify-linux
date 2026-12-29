@@ -179,9 +179,7 @@ index 585b80b..d93773f 100644
          }
      }
      out
-@@ -414,2 +451,16 @@
-         assert_eq!(words(&kanji, 3000).len(), 3, "no spaces, so every cue is a word");
-     }
+@@ -416,2 +453,16 @@
 +    #[test]
 +    fn word_start_only_cues_still_enable_letter_animation() {
 +        let l = line("something else", 1000, vec![cue(0, 1000, None), cue(10, 3000, None)]);
@@ -196,6 +194,8 @@ index 585b80b..d93773f 100644
 +        let w = words(&l, 4000);
 +        assert_eq!(w[0].until, 2500);
 +    }
+     #[test]
+     fn words_without_timings_share_the_line() {
 @@ -424,18 +475,19 @@ mod tests {
      }
      #[test]
