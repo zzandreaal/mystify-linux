@@ -242,7 +242,7 @@ diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
 -        assert_eq!(rest(&w, 3200), Some(0), "held letters still settle");
 -        assert_eq!(rest(&w, 3700), None);
 +        assert_eq!(rest(&w, 1500), Some(0), "words still settle");
-+        assert_eq!(rest(&w, 1950), Some(0));
++        assert_eq!(rest(&w, 1950), Some(50));
 +        assert_eq!(rest(&w, 3600), Some(0), "held letters still settle");
 +        assert_eq!(rest(&w, 4300), None);
      }
