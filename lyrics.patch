@@ -196,7 +196,7 @@ index 585b80b..d93773f 100644
 +        let w = words(&l, 4000);
 +        assert_eq!(w[0].until, 2500);
 +    }
-@@ -424,19 +475,20 @@ mod tests {
+@@ -424,18 +475,19 @@ mod tests {
      }
      #[test]
      fn it_repaints_only_while_something_moves() {
