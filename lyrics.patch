@@ -45,10 +45,10 @@ index 585b80b..d93773f 100644
      let mut last = start_ms + length;
      if syllables.is_empty() {
          let sung = (length as f32 * 0.9).min(LONGEST as f32);
-@@ -111,19 +117,31 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
+@@ -111,19 +117,30 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
          // Without an end the word may be followed by a pause that is not part of it.
          let guess = cue + 500 + 350 * w.letters as u64;
- -        let end = syllables.iter().find(|s| s.start_ms == cue).and_then(|s| s.end_ms).filter(|e| *e > cue);
+-        let end = syllables.iter().find(|s| s.start_ms == cue).and_then(|s| s.end_ms).filter(|e| *e > cue);
 +        let end = w.cues.last().and_then(|&(at, start_ms)| syllables.iter().find(|s| s.start == at && s.start_ms == start_ms)).and_then(|s| s.end_ms).filter(|e| *e > cue);
 +        w.timed = !syllables.is_empty();
          w.until = if syllables.is_empty() { limit } else { end.unwrap_or(guess).min(limit) }.max(cue + 1)
