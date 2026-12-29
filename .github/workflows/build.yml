@@ -2,6 +2,11 @@ name: Build Mystify for Linux
 
 on:
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild even if this version was already built
+        type: boolean
+        default: false
   schedule:
     - cron: "17 4 * * *"
 
@@ -21,11 +26,12 @@ jobs:
       - id: v
         env:
           GH_TOKEN: ${{ github.token }}
+          REBUILD: ${{ inputs.rebuild }}
         run: |
           tag=$(gh api repos/Angelydapeely56/Mystify/releases/latest --jq .tag_name)
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected tag: $tag"; exit 1; }
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if [[ "$REBUILD" != "true" ]] && gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "new=false" >> "$GITHUB_OUTPUT"
           else
             echo "new=true" >> "$GITHUB_OUTPUT"
@@ -45,6 +51,12 @@ jobs:
           repository: Angelydapeely56/Mystify
           ref: ${{ needs.check.outputs.tag }}
           persist-credentials: false
+      # Your own changes on top of the developer's code.
+      - uses: actions/checkout@v4
+        with:
+          path: _own
+          persist-credentials: false
+      - run: git apply _own/lyrics.patch
       - uses: dtolnay/rust-toolchain@stable
       - run: |
           sudo apt-get update
@@ -79,4 +91,9 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
-        run: gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Mystify $TAG" --notes "Linux build of $TAG"
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Mystify $TAG" --notes "Linux build of $TAG"
+          fi
