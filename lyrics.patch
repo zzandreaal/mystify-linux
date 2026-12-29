@@ -10,6 +10,11 @@ index 585b80b..88285b0 100644
 -const RISE: u64 = 140;
 +const RISE: u64 = 90;
  /// Lines without word timings are not stretched beyond this.
+@@ -150,7 +150,7 @@
+ /// How the parts of a line look at `now`, by the byte they begin with.
+ /// `whole` lights words at once instead of from one end to the other.
+-pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, whole: bool, glow: Color) -> Vec<(usize, Sung)> {
++pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, whole: bool, reduce_motion: bool, glow: Color) -> Vec<(usize, Sung)> {
 @@ -188,8 +188,19 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
              let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
              let center = (a + b) * 0.5;
@@ -23,7 +28,7 @@ index 585b80b..88285b0 100644
 +            let elapsed = now as f32 - t;
 +            let rise = smooth(elapsed / 70.);
 +            let fall = 1. - smooth((elapsed - 70.) / 300.);
-+            let pulse = rise * fall;
++            let pulse = if reduce_motion { 0. } else { rise * fall };
 +            out.push((at, Sung {
 +                lit,
 +                lift: 0.14 * pulse,
@@ -78,6 +83,31 @@ index 3a4851f..7fead3e 100644
          ui.painter().fill(Rect::from_center_size(c, Vec2::splat(r * 2.)), r, dim.lerp(WHITE, x * x * (3. - 2. * x)).fade(shown))
      }
  }
+@@ -632,7 +632,7 @@
+                     let Some(i) = line.line else {
+                         if lit > 0.02 {
+                             let side = if centered { 0. } else if l.is_rtl { -0.6 } else { 0.6 };
+                             let part = now.saturating_sub(line.from) as f32 / (line.until - line.from).max(1) as f32;
+-                            dots(ui, origin + vec2(side * size, 0.), size, part, lit, shade(false, 0.), self.extra.reduce);
++                            dots(ui, origin + vec2(side * size, 0.), size, part, lit, shade(false, 0.), self.extra.reduce || ui.ctx.theme.reduce_motion);
+                             if on {
+                                 wake(if self.extra.reduce { 100 } else { 0 })
+@@ -664,7 +664,7 @@
+                     if synced && mode != LyricMode::Line && (on || lit > 0.01) {
+                         let glow = peak.fade(if on { 1. } else { lit });
+-                        let mut looks = looks(&line.words, words, &main, now, l.is_rtl, mode == LyricMode::Word, glow);
++                        let mut looks = looks(&line.words, words, &main, now, l.is_rtl, mode == LyricMode::Word, ui.ctx.theme.reduce_motion, glow);
+                         if !on {
+                             for l in &mut looks {
+                                 (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
+@@ -707,7 +707,7 @@
+                         if synced && mode != LyricMode::Line && !bg_words.is_empty() && (on || lit > 0.01 || bg_sounding) {
+                             let bg_glow = bg_peak.fade(if bg_sounding || on { 0.85 } else { lit * 0.7 });
+-                            let mut bg_looks = looks(&bg_words, bg_text, &bg_layout, now, l.is_rtl, mode == LyricMode::Word, bg_glow);
++                            let mut bg_looks = looks(&bg_words, bg_text, &bg_layout, now, l.is_rtl, mode == LyricMode::Word, ui.ctx.theme.reduce_motion, bg_glow);
+                             if !bg_sounding && !on {
+                                 for l in &mut bg_looks {
+                                     (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
 @@ -688,7 +703,19 @@ impl Desk {
                              wake(ms)
                          }
@@ -86,7 +116,7 @@ index 3a4851f..7fead3e 100644
 +                        // Lines further from the singing are less sharp, until pointed at or scrolled.
 +                        let steps = active.map_or(0, |x| x.abs_diff(n));
 +                        let wanted = if synced && !on && steps > 0 && !self.extra.reduce && !self.extra.eco
-+                            && ui.ctx.quality != Quality::Low && ui.ctx.time >= resume
++                            && !ui.ctx.theme.reduce_motion && ui.ctx.quality != Quality::Low && ui.ctx.time >= resume
 +                        {
 +                            (0.55 + 0.15 * steps as f32).min(0.9)
 +                        } else {
