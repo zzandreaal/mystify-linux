@@ -509,9 +509,6 @@ diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.
      let res_median = residuals[residuals.len() / 2];
      let res_p80 = residuals[(residuals.len() * 4 / 5).min(residuals.len() - 1)];
      if res_median > 600 || res_p80 > 1_100 {
-@@ -1916,1 +1916,1 @@
--                    // Only shift when there is a real master leading-silence difference (>700ms);
-+                    // Only shift when there is a real master leading-silence difference (>500ms);
 @@ -1919,1 +1919,1 @@
 -                    if align.shift_ms.abs() > 700 {
 +                    if align.shift_ms.abs() > 500 {
