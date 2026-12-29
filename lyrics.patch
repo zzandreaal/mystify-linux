@@ -1,5 +1,5 @@
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
-index 585b80b..ff9bd8b 100644
+index 585b80b..e3c13e7 100644
 --- a/crates/mystify/src/sung.rs
 +++ b/crates/mystify/src/sung.rs
 @@ -7,11 +7,15 @@ use rust_glass::{
@@ -79,14 +79,16 @@ index 585b80b..ff9bd8b 100644
              continue;
          }
          let Some((left, right)) = l.span(w.start, w.end) else { continue };
-@@ -173,14 +181,17 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+@@ -173,14 +181,19 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
          } else if whole {
              Lit::Part(since / RISE as f32)
          } else {
 -            let soft = (width * 0.1).clamp(em * 0.1, em * 0.45);
+-            let on = progress(w, now, place) * (width + 2. * soft) - soft;
 +            // a wide, feathered edge so the light glides instead of wiping.
-+            let soft = (width * 0.35).clamp(em * 0.35, em * 0.9);
-             let on = progress(w, now, place) * (width + 2. * soft) - soft;
++            let soft = (width * 0.25).clamp(em * 0.25, em * 0.6);
++            // starts right at the word, so nothing waits off to its side.
++            let on = progress(w, now, place) * (width + 1.5 * soft) - 0.5 * soft;
              if rtl { Lit::Edge { at: right - on, soft: -soft } } else { Lit::Edge { at: left + on, soft } }
          };
          if !held {
@@ -94,14 +96,15 @@ index 585b80b..ff9bd8b 100644
 -            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
 -            out.push((w.start, Sung { lit, lift: 0.1 * up, grow: 0.018 * up, center: (left + right) * 0.5, glow: glow.fade(0.5 * up), reach: 0.26 }));
 +            // floats up and stays; the swell and glow leave again after the word.
-+            let float = smooth(since / time.clamp(450., 900.));
++            // quick off the mark, gentle at the top.
++            let float = 1. - (1. - (since / time.clamp(350., 700.)).clamp(0., 1.)).powi(2);
 +            let swell = smooth(since / 300.) * (1. - smooth((since - time) / FALL as f32));
 +            let (float, swell) = if reduce_motion { (0., 0.) } else { (float, swell) };
-+            out.push((w.start, Sung { lit, lift: FLOAT * float, grow: 0.03 * swell, center: (left + right) * 0.5, glow: glow.fade(0.55 * swell), reach: 0.3 }));
++            out.push((w.start, Sung { lit, lift: FLOAT * float, grow: 0.03 * swell, center: (left + right) * 0.5, glow: glow.fade(0.25 * swell), reach: 0.3 }));
              continue;
          }
          for (at, c) in text[w.start..w.end].char_indices() {
-@@ -189,9 +200,11 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+@@ -189,9 +202,11 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
              let center = (a + b) * 0.5;
              let x = if rtl { right - center } else { center - left } / width;
              let t = moment(w, x, place);
@@ -112,11 +115,11 @@ index 585b80b..ff9bd8b 100644
 +            let rise = smooth((now as f32 - (t - 250.).max(w.from as f32)) / 380.);
 +            let up = if reduce_motion { 0. } else { rise * (1. - smooth((now as f32 - t - 150.) / (SETTLE as f32 - 150.))) };
 +            let float = if reduce_motion { 0. } else { smooth((now as f32 - t + 100.) / 450.) };
-+            out.push((at, Sung { lit, lift: FLOAT * float + 0.04 * up, grow: 0.035 * up, center, glow: glow.fade(0.9 * up), reach: 0.4 }))
++            out.push((at, Sung { lit, lift: FLOAT * float + 0.04 * up, grow: 0.035 * up, center, glow: glow.fade(0.45 * up), reach: 0.4 }))
          }
      }
      out
-@@ -424,18 +437,19 @@ mod tests {
+@@ -424,18 +439,19 @@ mod tests {
      }
      #[test]
      fn it_repaints_only_while_something_moves() {
@@ -142,7 +145,7 @@ index 585b80b..ff9bd8b 100644
          assert!((progress(&w, 400, place) - 0.2).abs() < 1e-3);
          assert!((progress(&w, 900, place) - 0.7).abs() < 1e-3);
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
-index 3a4851f..7c2add5 100644
+index 3a4851f..cb3f05d 100644
 --- a/crates/mystify/src/verse.rs
 +++ b/crates/mystify/src/verse.rs
 @@ -1,6 +1,7 @@
@@ -198,7 +201,14 @@ index 3a4851f..7c2add5 100644
                              }
                          }
                          continue;
-@@ -666,7 +682,7 @@ impl Desk {
+@@ -661,12 +677,13 @@ impl Desk {
+                     let sung = !on && (active.is_some_and(|x| n < x) || (synced && now >= line.until));
+                     let base_dim = shade(sung, h);
+                     let dim = if standalone_bg { base_dim.fade(0.78) } else { base_dim };
+-                    let peak = if standalone_bg { WHITE.fade(0.84) } else { WHITE };
++                    // sung words stay a little see-through so the light blends as it glides.
++                    let peak = WHITE.fade(0.84);
+                     let bright = dim.lerp(peak, if on { 1. } else { lit.max(if flat { 0. } else { h * 0.5 }) });
                      // The last letters settle while the next line begins.
                      if synced && mode != LyricMode::Line && (on || lit > 0.01) {
                          let glow = peak.fade(if on { 1. } else { lit });
@@ -207,7 +217,7 @@ index 3a4851f..7c2add5 100644
                          if !on {
                              for l in &mut looks {
                                  (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -688,7 +704,19 @@ impl Desk {
+@@ -688,7 +705,19 @@ impl Desk {
                              wake(ms)
                          }
                      } else {
@@ -228,7 +238,7 @@ index 3a4851f..7c2add5 100644
                          for (_, _, to, kana) in &ruby {
                              ui.painter().text_scaled(at + *to, kana, bright, scale, origin)
                          }
-@@ -709,7 +737,7 @@ impl Desk {
+@@ -709,7 +738,7 @@ impl Desk {
                          let bg_bright = bg_dim.lerp(bg_peak, bg_lit);
                          if synced && mode != LyricMode::Line && !bg_words.is_empty() && (on || lit > 0.01 || bg_sounding) {
                              let bg_glow = bg_peak.fade(if bg_sounding || on { 0.85 } else { lit * 0.7 });
@@ -237,7 +247,7 @@ index 3a4851f..7c2add5 100644
                              if !bg_sounding && !on {
                                  for l in &mut bg_looks {
                                      (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -804,7 +832,7 @@ fn render_lyric_progress() {
+@@ -804,7 +833,7 @@ fn render_lyric_progress() {
                  let layout = ui.layout_text(&line.words, &TextStyle::new(44.).weight(Weight::Bold));
                  for (i, ms) in [0, 250, 500, 2000].into_iter().enumerate() {
                      let p = vec2(236., 92. + 65. * i as f32);
