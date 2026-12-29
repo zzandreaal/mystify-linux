@@ -6,8 +6,6 @@ index 585b80b..88285b0 100644
  const HELD: u64 = 750;
  /// A held letter settles this long after it was sung.
  const SETTLE: u64 = 700;
-+/// Other words come back down this long after they were sung.
-+const FALL: u64 = 500;
  /// How fast a word lights up where that happens at once.
 -const RISE: u64 = 140;
 +const RISE: u64 = 90;
@@ -17,38 +15,31 @@ index 585b80b..88285b0 100644
  /// How long this look lasts. 0 while something moves, nothing once all of it is over.
  pub fn rest(words: &[Word], now: u64) -> Option<u64> {
 -    let over = |w: &Word| w.until + if w.held() { SETTLE } else { 0 };
-+    let over = |w: &Word| w.until + if w.held() { SETTLE } else { FALL };
+-    let over = |w: &Word| w.until + if w.held() { SETTLE } else { 0 };
      if words.iter().any(|w| w.from <= now && now < over(w)) {
          return Some(0);
      }
 @@ -131,2 +131,3 @@
  /// Where the light has come within a word, from 0 to 1, going through its syllables.
-+#[cfg(test)]
  fn progress(w: &Word, now: u64, place: impl Fn(usize) -> f32) -> f32 {
-@@ -154,7 +170,6 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
--    let em = l.font_size;
+@@ -154,7 +170,7 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+     let em = l.font_size;
      for w in words {
          let held = w.held() && !whole;
 -        if now < w.from || now >= w.until + if held { SETTLE } else { 0 } {
-+        if now < w.from || now >= w.until + if held { SETTLE } else { FALL } {
+         if now < w.from || now >= w.until + if held { SETTLE } else { 0 } {
              let lit = Lit::Part(if now < w.from { 0. } else { 1. });
              out.push((w.start, Sung { lit, ..Default::default() }));
              continue;
-@@ -178,8 +194,11 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
--            let soft = (width * 0.1).clamp(em * 0.1, em * 0.45);
--            let on = progress(w, now, place) * (width + 2. * soft) - soft;
--            if rtl { Lit::Edge { at: right - on, soft: -soft } } else { Lit::Edge { at: left + on, soft } }
-+            // Fade the whole word in together instead of sweeping a highlight across it.
-+            Lit::Part(smooth((now as f32 - w.from as f32) / RISE as f32))
+@@ -178,8 +194,10 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+             let soft = (width * 0.1).clamp(em * 0.1, em * 0.45);
+             let on = progress(w, now, place) * (width + 2. * soft) - soft;
+             if rtl { Lit::Edge { at: right - on, soft: -soft } } else { Lit::Edge { at: left + on, soft } }
          };
          if !held {
              // Words that fly by would only tremble.
 -            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
-+            let up = if now < w.until {
-+                (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.)
-+            } else {
-+                0.
-+            };
++            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
              out.push((w.start, Sung { lit, lift: 0.1 * up, grow: 0.018 * up, center: (left + right) * 0.5, glow: glow.fade(0.5 * up), reach: 0.26 }));
 @@ -188,8 +205,19 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
              let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
@@ -77,9 +68,7 @@ index 585b80b..88285b0 100644
          assert!(!w[0].held() && w[1].held());
          assert_eq!(rest(&w, 400), Some(600));
          assert_eq!(rest(&w, 1100), Some(0));
--        assert_eq!(rest(&w, 1500), Some(500));
-+        assert_eq!(rest(&w, 1500), Some(0), "words still settle");
-+        assert_eq!(rest(&w, 1850), Some(150));
+         assert_eq!(rest(&w, 1500), Some(500));
          assert_eq!(rest(&w, 3200), Some(0), "held letters still settle");
          assert_eq!(rest(&w, 3700), None);
      }
