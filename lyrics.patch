@@ -420,7 +420,29 @@ diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.
          ("mixed", "mixed"),
          ("dj mix", "mixed"),
          ("live", "live"),
-@@ -1104,7 +1106,7 @@
+@@ -1026,7 +1028,20 @@
+ }
+ 
+ fn has_version_mismatch(wanted_title: &str, candidate_title: &str) -> bool {
+-    version_tags(wanted_title) != version_tags(candidate_title)
++    let wanted = version_tags(wanted_title);
++    let candidate = version_tags(candidate_title);
++    let wanted_is_remastered = wanted.contains(&"remastered");
++    let candidate_is_remastered = candidate.contains(&"remastered");
++
++    // A remastered candidate is unsafe for an original track; original timing
++    // sources remain usable for a remastered master of the same recording.
++    if candidate_is_remastered && !wanted_is_remastered {
++        return true;
++    }
++
++    let wanted = wanted.into_iter().filter(|tag| *tag != "remastered").collect::<Vec<_>>();
++    let candidate = candidate.into_iter().filter(|tag| *tag != "remastered").collect::<Vec<_>>();
++    wanted != candidate
+ }
+ 
+ fn titles_compatible(wanted_title: &str, candidate_title: &str) -> bool {
+@@ -1104,7 +1119,7 @@
      let cand_tags = version_tags(candidate_album);
      let want_title_tags = version_tags(wanted_title);
      let want_album_tags = version_tags(wanted_album);
@@ -429,7 +451,7 @@ diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.
          if cand_tags.contains(&bad)
              && !want_title_tags.contains(&bad)
              && !want_album_tags.contains(&bad)
-@@ -2437,6 +2439,32 @@
+@@ -2437,6 +2452,36 @@
      }
  
      #[test]
@@ -445,6 +467,10 @@ diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.
 +        assert!(titles_compatible(
 +            "Cowboys and Angels (2010 Remastered Version)",
 +            "Cowboys and Angels (2010 Remastered Version)",
++        ));
++        assert!(titles_compatible(
++            "Cowboys and Angels (2010 Remastered Version)",
++            "Cowboys and Angels",
 +        ));
 +        assert!(album_is_unwanted_variant(
 +            "Cowboys and Angels",
