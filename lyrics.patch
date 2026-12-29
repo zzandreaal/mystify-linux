@@ -20,7 +20,7 @@ index 585b80b..88285b0 100644
              // Words that fly by would only tremble.
 -            let up = (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.);
 +            let up = if reduce_motion { 0. } else { (since / time * std::f32::consts::PI).sin().max(0.) * (time / 260.).min(1.) };
-@@ -188,8 +188,19 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+@@ -188,8 +188,23 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
              let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
              let center = (a + b) * 0.5;
              let x = if rtl { right - center } else { center - left } / width;
