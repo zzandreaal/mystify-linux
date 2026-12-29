@@ -1,8 +1,7 @@
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
-index 585b80b..d93773f 100644
 --- a/crates/mystify/src/sung.rs
 +++ b/crates/mystify/src/sung.rs
-@@ -7,11 +7,13 @@ use rust_glass::{
+@@ -7,11 +7,13 @@
  };
  
  /// From here on a word is held, and its letters move one after the other.
@@ -19,7 +18,7 @@ index 585b80b..d93773f 100644
  /// Lines without word timings are not stretched beyond this.
  const LONGEST: u64 = 5400;
  
-@@ -25,11 +27,13 @@ pub struct Word {
+@@ -25,11 +27,13 @@
      /// First byte and time of its syllables.
      cues: Vec<(usize, u64)>,
      letters: usize,
@@ -34,7 +33,7 @@ index 585b80b..d93773f 100644
      }
  }
  
-@@ -79,7 +83,7 @@ pub fn words(line: &lyrics::LyricLine, length: u64) -> Vec<Word> {
+@@ -79,7 +83,7 @@
  pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], length: u64) -> Vec<Word> {
      let begins = |at: usize| text[..at].chars().next_back().is_none_or(char::is_whitespace);
      let mut out: Vec<Word> = Vec::new();
@@ -43,7 +42,8 @@ index 585b80b..d93773f 100644
      let mut last = start_ms + length;
      if syllables.is_empty() {
          let sung = (length as f32 * 0.9).min(LONGEST as f32);
-@@ -111,19 +115,30 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
+@@ -110,20 +114,31 @@
+         let cue = w.cues.last().map_or(w.from, |c| c.1);
          // Without an end the word may be followed by a pause that is not part of it.
          let guess = cue + 500 + 350 * w.letters as u64;
 -        let end = syllables.iter().find(|s| s.start_ms == cue).and_then(|s| s.end_ms).filter(|e| *e > cue);
@@ -76,7 +76,7 @@ index 585b80b..d93773f 100644
  fn smooth(x: f32) -> f32 {
      let x = x.clamp(0., 1.);
      x * x * (3. - 2. * x)
-@@ -147,51 +162,66 @@ fn moment(w: &Word, x: f32, place: impl Fn(usize) -> f32) -> f32 {
+@@ -147,40 +162,50 @@
      }
      w.until as f32
  }
@@ -121,10 +121,9 @@ index 585b80b..d93773f 100644
              Lit::Part(since / RISE as f32)
          } else {
 -            let soft = (width * 0.1).clamp(em * 0.1, em * 0.45);
--            let on = progress(w, now, place) * (width + 2. * soft) - soft;
 +            // a narrow soft edge that takes exactly as long as the word.
 +            let soft = (width * 0.1).max(em * 0.1);
-+            let on = progress(w, now, place) * (width + 2. * soft) - soft;
+             let on = progress(w, now, place) * (width + 2. * soft) - soft;
              if rtl { Lit::Edge { at: right - on, soft: -soft } } else { Lit::Edge { at: left + on, soft } }
          };
          if !held {
@@ -141,20 +140,14 @@ index 585b80b..d93773f 100644
 +            out.push((w.start, Sung { lit, lift, grow, center: (left + right) * 0.5, glow: glow.fade(0.25 * shine), reach: 0.3 }));
              continue;
          }
--        for (at, c) in text[w.start..w.end].char_indices() {
-+        for (at, c) in text[w.start..w.end].char_indices() {
--            let at = w.start + at;
-+            let at = w.start + at;
-             let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
--            let center = (a + b) * 0.5;
--            let x = if rtl { right - center } else { center - left } / width;
--            let t = moment(w, x, place);
+         for (at, c) in text[w.start..w.end].char_indices() {
+@@ -189,9 +214,14 @@
+             let center = (a + b) * 0.5;
+             let x = if rtl { right - center } else { center - left } / width;
+             let t = moment(w, x, place);
 -            let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
 -            let up = rise * (1. - smooth((now as f32 - t - 120.) / (SETTLE as f32 - 120.)));
 -            out.push((at, Sung { lit, lift: 0.12 * up, grow: 0.03 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
-+            let center = (a + b) * 0.5;
-+            let x = if rtl { right - center } else { center - left } / width;
-+            let t = moment(w, x, place);
 +            let own = now as f32 - (t - 180.).max(w.from as f32);
 +            let (up, back) = (spring(own, 0.85), spring(own - SETTLE as f32, 0.85));
 +            let (grow, lift) = if reduce_motion { (0., 0.) } else {
@@ -166,8 +159,10 @@ index 585b80b..d93773f 100644
          }
      }
      out
-@@ -416,2 +446,16 @@
-+    #[test]
+@@ -414,6 +444,20 @@
+         assert_eq!(words(&kanji, 3000).len(), 3, "no spaces, so every cue is a word");
+     }
+     #[test]
 +    fn word_start_only_cues_still_enable_letter_animation() {
 +        let l = line("something else", 1000, vec![cue(0, 1000, None), cue(10, 3000, None)]);
 +        let w = words(&l, 5000);
@@ -181,9 +176,11 @@ index 585b80b..d93773f 100644
 +        let w = words(&l, 4000);
 +        assert_eq!(w[0].until, 2500);
 +    }
-     #[test]
++    #[test]
      fn words_without_timings_share_the_line() {
-@@ -424,18 +468,19 @@ mod tests {
+         let w = words(&line("ab cdef gh", 1000, vec![]), 2000);
+         assert_eq!(times(&w), [(0, 2, 1000, 1540), (3, 7, 1540, 2440), (8, 10, 2440, 2800)]);
+@@ -424,18 +468,19 @@
      }
      #[test]
      fn it_repaints_only_while_something_moves() {
@@ -209,7 +206,6 @@ index 585b80b..d93773f 100644
          assert!((progress(&w, 400, place) - 0.2).abs() < 1e-3);
          assert!((progress(&w, 900, place) - 0.7).abs() < 1e-3);
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
-index a945c51..ef7b3f9 100644
 --- a/crates/mystify/src/verse.rs
 +++ b/crates/mystify/src/verse.rs
 @@ -1,6 +1,7 @@
@@ -220,7 +216,7 @@ index a945c51..ef7b3f9 100644
      text::TextLayout,
      widgets::scroll::{scroll_to, set_scroll_offset},
  };
-@@ -101,15 +102,39 @@ impl Stack {
+@@ -101,15 +102,39 @@
  }
  
  
@@ -268,7 +264,7 @@ index a945c51..ef7b3f9 100644
      }
  }
  
-@@ -631,7 +656,7 @@ impl Desk {
+@@ -631,7 +656,7 @@
                              }
                              .lerp(WHITE, h)
                          } else {
@@ -277,7 +273,7 @@ index a945c51..ef7b3f9 100644
                          }
                      };
                      // Lines grow from here.
-@@ -648,10 +673,10 @@ impl Desk {
+@@ -648,10 +673,10 @@
                      let Some(i) = line.line else {
                          if lit > 0.02 {
                              let side = if centered { 0. } else if l.is_rtl { -0.6 } else { 0.6 };
@@ -291,7 +287,7 @@ index a945c51..ef7b3f9 100644
                              }
                          }
                          continue;
-@@ -678,13 +703,17 @@ impl Desk {
+@@ -678,13 +703,17 @@
                      let sung = !on && (active.is_some_and(|x| n < x) || (synced && now >= line.until));
                      let base_dim = shade(sung, h);
                      let dim = if standalone_bg { base_dim.fade(0.78) } else { base_dim };
@@ -312,7 +308,7 @@ index a945c51..ef7b3f9 100644
                              for l in &mut looks {
                                  (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
                              }
-@@ -701,11 +730,23 @@ impl Desk {
+@@ -701,11 +730,23 @@
                              };
                              ui.painter().text_sung(at + *to, kana, [dim, bright], scale, origin, |byte| look_of(&looks, below(byte)).beside(to.x, RUBY))
                          }
@@ -338,7 +334,7 @@ index a945c51..ef7b3f9 100644
                          for (_, _, to, kana) in &ruby {
                              ui.painter().text_scaled(at + *to, kana, bright, scale, origin)
                          }
-@@ -726,14 +767,14 @@ impl Desk {
+@@ -726,14 +767,14 @@
                          let bg_bright = bg_dim.lerp(bg_peak, bg_lit);
                          if synced && mode != LyricMode::Line && !bg_words.is_empty() && (on || lit > 0.01 || bg_sounding) {
                              let bg_glow = bg_peak.fade(if bg_sounding || on { 0.85 } else { lit * 0.7 });
@@ -355,7 +351,7 @@ index a945c51..ef7b3f9 100644
                                  wake(ms);
                              }
                          } else {
-@@ -823,7 +864,7 @@ fn render_lyric_progress() {
+@@ -823,7 +864,7 @@
                  let layout = ui.layout_text(&line.words, &TextStyle::new(44.).weight(Weight::Bold));
                  for (i, ms) in [0, 250, 500, 2000].into_iter().enumerate() {
                      let p = vec2(236., 92. + 65. * i as f32);
