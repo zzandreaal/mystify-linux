@@ -22,7 +22,6 @@ index 585b80b..88285b0 100644
          return Some(0);
      }
 @@ -154,7 +156,7 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
-     let em = l.font_size;
      for w in words {
          let held = w.held() && !whole;
 -        if now < w.from || now >= w.until + if held { SETTLE } else { 0 } {
@@ -31,6 +30,8 @@ index 585b80b..88285b0 100644
              out.push((w.start, Sung { lit, ..Default::default() }));
              continue;
 @@ -178,9 +180,10 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+             let soft = (width * 0.1).clamp(em * 0.1, em * 0.45);
+             let on = progress(w, now, place) * (width + 2. * soft) - soft;
 -            if rtl { Lit::Edge { at: right - on, soft: -soft } } else { Lit::Edge { at: left + on, soft } }
 +            // Fade the whole word in together instead of sweeping a highlight across it.
 +            Lit::Part(smooth((now as f32 - w.from as f32) / RISE as f32))
@@ -45,16 +46,17 @@ index 585b80b..88285b0 100644
              continue;
          }
          for (at, c) in text[w.start..w.end].char_indices() {
-@@ -189,9 +191,9 @@ pub fn looks(words: &[Word], text: &str, l: &TextLayout, now: u64, rtl: bool, wh
+             let at = w.start + at;
+             let Some((a, b)) = l.span(at, at + c.len_utf8()) else { continue };
              let center = (a + b) * 0.5;
-             let x = if rtl { right - center } else { center - left } / width;
+-            let x = if rtl { right - center } else { center - left } / width;
 -            let t = moment(w, x, place);
 +            let t = w.from as f32;
 -            let rise = smooth((now as f32 - (t - 180.).max(w.from as f32)) / 260.);
 +            let rise = smooth((now as f32 - (t - 160.).max(w.from as f32)) / 340.);
 -            let up = rise * (1. - smooth((now as f32 - t - 120.) / (SETTLE as f32 - 120.)));
-+            let up = rise * (1. - smooth((now as f32 - w.until as f32) / FALL as f32));
 -            out.push((at, Sung { lit, lift: 0.12 * up, grow: 0.03 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
++            let up = rise * (1. - smooth((now as f32 - w.until as f32) / FALL as f32));
 +            out.push((at, Sung { lit, lift: 0.07 * up, grow: 0.022 * up, center, glow: glow.fade(0.8 * up), reach: 0.36 }))
          }
      }
@@ -81,7 +83,7 @@ index 3a4851f..7fead3e 100644
      text::TextLayout,
      widgets::scroll::{scroll_to, set_scroll_offset},
  };
-@@ -84,14 +85,30 @@ impl Stack {
+@@ -84,13 +85,28 @@ impl Stack {
  }
  
 +/// Turns a line that waits into a soft copy of itself.
@@ -113,7 +115,7 @@ index 3a4851f..7fead3e 100644
          ui.painter().fill(Rect::from_center_size(c, Vec2::splat(r * 2.)), r, dim.lerp(WHITE, x * x * (3. - 2. * x)).fade(shown))
      }
  }
-@@ -688,7 +704,19 @@ impl Desk {
+@@ -688,6 +703,18 @@ impl Desk {
                          wake(ms)
                      } else {
 -                        ui.painter().text_scaled(at, &main, bright, scale, origin);
