@@ -309,7 +309,7 @@ index 6bab6b1..1e2f449 100644
  
      #[test]
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
-index 585b80b..56dc687 100644
+index 585b80b..4acab68 100644
 --- a/crates/mystify/src/sung.rs
 +++ b/crates/mystify/src/sung.rs
 @@ -7,11 +7,21 @@ use rust_glass::{
@@ -327,8 +327,8 @@ index 585b80b..56dc687 100644
 +const EARLY: f32 = 250.;
 +/// how far a sung word rises and stays, in parts of the letter size.
 +const UP: f32 = 0.045;
-+/// a held word takes at least this long for each letter.
-+const PACE: u64 = 180;
++/// the light never crosses a word faster than this, however short it is sung.
++const GLIDE: f32 = 450.;
 +/// pauses between syllables shorter than this are sung through.
 +const BREATH: u64 = 120;
  /// How fast a word lights up where that happens at once.
@@ -337,7 +337,7 @@ index 585b80b..56dc687 100644
  /// Lines without word timings are not stretched beyond this.
  const LONGEST: u64 = 5400;
  
-@@ -22,14 +32,19 @@ pub struct Word {
+@@ -22,14 +32,18 @@ pub struct Word {
      pub end: usize,
      pub from: u64,
      pub until: u64,
@@ -355,12 +355,11 @@ index 585b80b..56dc687 100644
      fn held(&self) -> bool {
          let time = self.until - self.from;
 -        self.letters >= 3 && time >= HELD && time >= 90 * self.letters as u64
-+        // a long word sung at an ordinary pace is not held.
-+        (2..=12).contains(&self.letters) && time >= self.hold && time >= PACE * self.letters as u64
++        (2..=12).contains(&self.letters) && time >= self.hold
      }
  }
  
-@@ -79,7 +94,7 @@ pub fn words(line: &lyrics::LyricLine, length: u64) -> Vec<Word> {
+@@ -79,7 +93,7 @@ pub fn words(line: &lyrics::LyricLine, length: u64) -> Vec<Word> {
  pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], length: u64) -> Vec<Word> {
      let begins = |at: usize| text[..at].chars().next_back().is_none_or(char::is_whitespace);
      let mut out: Vec<Word> = Vec::new();
@@ -369,7 +368,7 @@ index 585b80b..56dc687 100644
      let mut last = start_ms + length;
      if syllables.is_empty() {
          let sung = (length as f32 * 0.9).min(LONGEST as f32);
-@@ -89,109 +104,189 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
+@@ -89,109 +103,189 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
          for (n, (at, c)) in text.char_indices().enumerate() {
              let before = std::mem::replace(&mut prev, c);
              if !c.is_whitespace() && (begins(at) || dense(c) || dense(before) && c.is_alphanumeric()) {
@@ -547,7 +546,7 @@ index 585b80b..56dc687 100644
 -            Lit::Part(1.)
 -        } else if whole {
 +        // held words are spelled out in equal steps and are done a moment early.
-+        let span = if held { time - EARLY } else { time };
++        let span = if held { time - EARLY } else { time.max(GLIDE) };
 +        let lit = if whole {
              Lit::Part(since / RISE as f32)
 +        } else if since >= span {
@@ -557,7 +556,7 @@ index 585b80b..56dc687 100644
 -            let on = progress(w, now, place) * (width + 2. * soft) - soft;
 +            // a narrow soft edge that takes exactly as long as the word.
 +            let soft = em * 0.3;
-+            let part = if held { since / span } else { progress(w, now, place) };
++            let part = if held { since / span } else { progress(w, now, place).min(since / GLIDE) };
 +            let on = part * (width + 2. * soft) - soft;
              if rtl { Lit::Edge { at: right - on, soft: -soft } } else { Lit::Edge { at: left + on, soft } }
          };
@@ -604,7 +603,7 @@ index 585b80b..56dc687 100644
          }
      }
      out
-@@ -408,8 +503,8 @@ mod tests {
+@@ -408,8 +502,8 @@ mod tests {
          let l = line("uh-uh да ну", 1000, vec![cue(0, 1000, None), cue(3, 1200, None), cue(6, 1500, None), cue(11, 9000, Some(9300))]);
          let w = words(&l, 12_000);
          // Two letters are not held for the seven seconds until the next word.
@@ -615,7 +614,7 @@ index 585b80b..56dc687 100644
          let kanji = line("夜に駆ける", 0, vec![cue(0, 0, None), cue(3, 300, None), cue(6, 600, None)]);
          assert_eq!(words(&kanji, 3000).len(), 3, "no spaces, so every cue is a word");
      }
-@@ -424,25 +519,58 @@ mod tests {
+@@ -424,25 +518,58 @@ mod tests {
      }
      #[test]
      fn it_repaints_only_while_something_moves() {
