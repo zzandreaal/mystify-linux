@@ -1,5 +1,5 @@
 diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.rs
-index 6bab6b1..1e2f449 100644
+index 6bab6b1..a338724 100644
 --- a/crates/mystify-core/src/lyrics.rs
 +++ b/crates/mystify-core/src/lyrics.rs
 @@ -995,6 +995,8 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
@@ -137,7 +137,38 @@ index 6bab6b1..1e2f449 100644
      let res_median = residuals[residuals.len() / 2];
      let res_p80 = residuals[(residuals.len() * 4 / 5).min(residuals.len() - 1)];
      if res_median > 600 || res_p80 > 1_100 {
-@@ -1916,9 +1995,12 @@ fn pick_best_lyrics(
+@@ -1885,6 +1964,11 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
+     })
+ }
+ 
++/// lrclib's word times are tapped in by listeners and can be seconds out.
++fn hand_timed(l: &Lyrics) -> bool {
++    l.provider_display_name.as_deref() == Some("LRCLIB")
++}
++
+ fn pick_best_lyrics(
+     spotify: Result<Lyrics, SpotifyError>,
+     candidates: Vec<CommunityCandidate>,
+@@ -1892,7 +1976,7 @@ fn pick_best_lyrics(
+     match spotify {
+         Ok(sp) => {
+             let sp_prec = precision(&sp);
+-            let mut best: Option<(u8, SpotifyAlignment, Lyrics)> = None;
++            let mut best: Option<((u8, bool), SpotifyAlignment, Lyrics)> = None;
+             for cand in candidates {
+                 let p = precision(&cand.lyrics);
+                 if p <= sp_prec {
+@@ -1901,6 +1985,9 @@ fn pick_best_lyrics(
+                 let Some(align) = spotify_alignment(&sp, &cand.lyrics) else {
+                     continue;
+                 };
++                // line times cannot show whether word times are any good, so with
++                // the same detail, professionally timed words win.
++                let p = (p, !hand_timed(&cand.lyrics));
+                 let better = best.as_ref().is_none_or(|(bp, ba, _)| {
+                     p > *bp
+                         || (p == *bp
+@@ -1916,9 +2003,12 @@ fn pick_best_lyrics(
                      // Only shift when there is a real master leading-silence difference (>700ms);
                      // smaller offsets are typically Musixmatch's human tap latency (~200-450ms)
                      // and shouldn't delay crisp waveform-aligned word timings.
@@ -151,7 +182,16 @@ index 6bab6b1..1e2f449 100644
                      c
                  }
                  None => sp,
-@@ -1963,15 +2045,17 @@ async fn fetch_community_into(
+@@ -1928,7 +2018,7 @@ fn pick_best_lyrics(
+             .into_iter()
+             .filter(|c| c.metadata_verified)
+             .map(|c| c.lyrics)
+-            .max_by_key(precision)
++            .max_by_key(|l| (precision(l), !hand_timed(l)))
+             .ok_or(err),
+     }
+ }
+@@ -1963,15 +2053,17 @@ async fn fetch_community_into(
              })
      };
      let lrc = load_lrclib(api, &t.title, artist, match_artists, album, t.duration_ms);
@@ -172,7 +212,7 @@ index 6bab6b1..1e2f449 100644
              _ = &mut deadline => break,
          };
          if let Some(c) = cand {
-@@ -2100,6 +2184,52 @@ mod tests {
+@@ -2100,6 +2192,71 @@ mod tests {
      use super::*;
      use serde_json::json;
  
@@ -197,6 +237,25 @@ index 6bab6b1..1e2f449 100644
 +        pull_in_late_lines(&spotify, &mut late);
 +        assert_eq!(late.lines.iter().map(|l| l.start_ms).collect::<Vec<_>>(), [1_100, 10_000, 20_000]);
 +        assert_eq!(late.lines[1].syllables[0].start_ms, 10_000);
++    }
++
++    #[test]
++    fn hand_timed_words_lose_to_others() {
++        let lyrics = |name: &str, word_timed: bool| Lyrics {
++            sync_type: "LINE_SYNCED".into(),
++            provider_display_name: Some(name.into()),
++            lines: (1..=4u64)
++                .map(|n| {
++                    let start_ms = n * 10_000;
++                    let syllables = if word_timed { vec![Syllable { start: 0, start_ms, end_ms: None }] } else { Vec::new() };
++                    LyricLine { start_ms, words: format!("line number {n}"), syllables, ..Default::default() }
++                })
++                .collect(),
++            ..Default::default()
++        };
++        let found = |name| CommunityCandidate { lyrics: lyrics(name, true), metadata_verified: true };
++        let pick = pick_best_lyrics(Ok(lyrics("Spotify", false)), vec![found("LRCLIB"), found("Other")]).unwrap();
++        assert_eq!(pick.provider_display_name.as_deref(), Some("Other"));
 +    }
 +
 +    #[test]
@@ -225,7 +284,7 @@ index 6bab6b1..1e2f449 100644
      #[test]
      fn pairs_same_timestamp_translations_in_lrc() {
          let lrc = b"\
-@@ -2436,6 +2566,36 @@ mod tests {
+@@ -2436,6 +2593,36 @@ mod tests {
          assert!(titles_compatible("FE!N", "FE!N (feat. Playboi Carti)"));
      }
  
@@ -262,7 +321,7 @@ index 6bab6b1..1e2f449 100644
      #[test]
      fn bini_scorer_rejects_wrong_artist_duration_and_remixes() {
          let wrong_song = vec![json!({
-@@ -2653,6 +2813,45 @@ mod tests {
+@@ -2653,6 +2840,45 @@ mod tests {
          };
          let picked = pick_best_lyrics(Ok(spotify), vec![jittery]).unwrap();
          assert_eq!(picked.provider.as_deref(), Some("musixmatch"));
