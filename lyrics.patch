@@ -309,7 +309,7 @@ index 6bab6b1..1e2f449 100644
  
      #[test]
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
-index 585b80b..5edc850 100644
+index 585b80b..56dc687 100644
 --- a/crates/mystify/src/sung.rs
 +++ b/crates/mystify/src/sung.rs
 @@ -7,11 +7,21 @@ use rust_glass::{
@@ -369,7 +369,7 @@ index 585b80b..5edc850 100644
      let mut last = start_ms + length;
      if syllables.is_empty() {
          let sung = (length as f32 * 0.9).min(LONGEST as f32);
-@@ -89,109 +104,186 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
+@@ -89,109 +104,189 @@ pub fn words_from(text: &str, start_ms: u64, syllables: &[lyrics::Syllable], len
          for (n, (at, c)) in text.char_indices().enumerate() {
              let before = std::mem::replace(&mut prev, c);
              if !c.is_whitespace() && (begins(at) || dense(c) || dense(before) && c.is_alphanumeric()) {
@@ -431,7 +431,10 @@ index 585b80b..5edc850 100644
 +        } else {
 +            limit.min(cue + guess)
 +        };
-+        w.until = until.max(cue + 1);
++        // some sources end the line or its last word too soon, and the light
++        // would jump across the word.
++        let least = if following.is_some() { 1 } else { (90 * w.letters as u64).clamp(300, 700) };
++        w.until = until.max(cue + least);
 +        // very quick words move less, or fast verses would shake.
 +        w.amp = ((w.until - w.from) as f32 / 350.).clamp(0.35, 1.);
      }
@@ -601,7 +604,7 @@ index 585b80b..5edc850 100644
          }
      }
      out
-@@ -408,8 +500,8 @@ mod tests {
+@@ -408,8 +503,8 @@ mod tests {
          let l = line("uh-uh да ну", 1000, vec![cue(0, 1000, None), cue(3, 1200, None), cue(6, 1500, None), cue(11, 9000, Some(9300))]);
          let w = words(&l, 12_000);
          // Two letters are not held for the seven seconds until the next word.
@@ -612,7 +615,7 @@ index 585b80b..5edc850 100644
          let kanji = line("夜に駆ける", 0, vec![cue(0, 0, None), cue(3, 300, None), cue(6, 600, None)]);
          assert_eq!(words(&kanji, 3000).len(), 3, "no spaces, so every cue is a word");
      }
-@@ -424,25 +516,53 @@ mod tests {
+@@ -424,25 +519,58 @@ mod tests {
      }
      #[test]
      fn it_repaints_only_while_something_moves() {
@@ -666,6 +669,11 @@ index 585b80b..5edc850 100644
 +        assert_eq!(at(0.), -0.04);
 +        assert!(at(100.) < 0. && at(650.) > 0.02);
 +        assert!(at(1700.).abs() < 0.003);
++    }
++    #[test]
++    fn the_last_word_never_jumps() {
++        let w = words(&line("so long", 0, vec![cue(0, 0, Some(400)), cue(3, 900, None)]), 800);
++        assert_eq!(w[1].until, 1260);
 +    }
 +    #[test]
 +    fn the_light_waits_through_a_pause() {
