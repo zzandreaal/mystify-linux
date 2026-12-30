@@ -392,7 +392,7 @@ index 6bab6b1..247c96e 100644
  
      #[test]
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
-index 585b80b..3026170 100644
+index 585b80b..4c3090e 100644
 --- a/crates/mystify/src/sung.rs
 +++ b/crates/mystify/src/sung.rs
 @@ -7,11 +7,21 @@ use rust_glass::{
@@ -689,7 +689,33 @@ index 585b80b..3026170 100644
          }
      }
      out
-@@ -408,8 +504,8 @@ mod tests {
+@@ -213,6 +309,8 @@ pub struct Row {
+ fn silent(words: &str) -> bool {
+     !words.chars().any(|c| !c.is_whitespace() && !matches!(c, '♪' | '♫' | '♩' | '♬' | '•' | '·'))
+ }
++/// how long before a line the break dots make way for it.
++const HANDOVER: u64 = 600;
+ pub fn rows(l: &lyrics::Lyrics, duration: u64) -> Vec<Row> {
+     let visible: Vec<usize> = (0..l.lines.len()).collect();
+     let line = |i: usize, words: Vec<Word>| Row { line: Some(i), from: l.lines[i].start_ms, until: l.lines[i].start_ms + interval(l, i, duration), words };
+@@ -247,6 +345,16 @@ pub fn rows(l: &lyrics::Lyrics, duration: u64) -> Vec<Row> {
+             end = until
+         }
+     }
++    // the dots hand over early, so the line is in place when the voice returns.
++    for i in 1..out.len() {
++        if out[i - 1].line.is_none() && out[i].line.is_some() {
++            let start = out[i].from;
++            let from = start.saturating_sub(HANDOVER).max(out[i - 1].from);
++            out[i - 1].until = from;
++            // lines that begin together move together.
++            out[i..].iter_mut().take_while(|r| r.from == start).for_each(|r| r.from = from);
++        }
++    }
+     out
+ }
+ 
+@@ -408,8 +516,8 @@ mod tests {
          let l = line("uh-uh да ну", 1000, vec![cue(0, 1000, None), cue(3, 1200, None), cue(6, 1500, None), cue(11, 9000, Some(9300))]);
          let w = words(&l, 12_000);
          // Two letters are not held for the seven seconds until the next word.
@@ -700,7 +726,7 @@ index 585b80b..3026170 100644
          let kanji = line("夜に駆ける", 0, vec![cue(0, 0, None), cue(3, 300, None), cue(6, 600, None)]);
          assert_eq!(words(&kanji, 3000).len(), 3, "no spaces, so every cue is a word");
      }
-@@ -424,25 +520,58 @@ mod tests {
+@@ -424,25 +532,58 @@ mod tests {
      }
      #[test]
      fn it_repaints_only_while_something_moves() {
@@ -768,6 +794,15 @@ index 585b80b..3026170 100644
      }
      #[test]
      fn dots_stand_for_music_without_words() {
+@@ -457,7 +598,7 @@ mod tests {
+             ..Default::default()
+         };
+         let r: Vec<_> = rows(&l, 40_000).into_iter().map(|r| (r.line, r.from, r.until)).collect();
+-        assert_eq!(r, [(None, 0, 5000), (Some(0), 5000, 6000), (Some(1), 6000, 8000), (None, 8000, 20_000), (Some(3), 20_000, 30_000), (None, 20_500, 30_000), (Some(4), 30_000, 40_000)]);
++        assert_eq!(r, [(None, 0, 4400), (Some(0), 4400, 6000), (Some(1), 6000, 8000), (None, 8000, 19_400), (Some(3), 19_400, 30_000), (None, 20_500, 29_400), (Some(4), 29_400, 40_000)]);
+         let unsynced = lyrics::Lyrics { sync_type: "UNSYNCED".into(), ..l };
+         assert_eq!(rows(&unsynced, 40_000).len(), 5);
+     }
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
 index a945c51..a49010e 100644
 --- a/crates/mystify/src/verse.rs
