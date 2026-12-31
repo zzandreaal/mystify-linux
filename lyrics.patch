@@ -804,21 +804,19 @@ index 585b80b..4c3090e 100644
          assert_eq!(rows(&unsynced, 40_000).len(), 5);
      }
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
-index a945c51..a49010e 100644
+index e2c456a..98efe85 100644
 --- a/crates/mystify/src/verse.rs
 +++ b/crates/mystify/src/verse.rs
-@@ -1,8 +1,10 @@
+@@ -1,7 +1,9 @@
  //! The drawer and the stage share the playback timeline and highlight settings.
  use super::*;
  use rust_glass::{
 +    paint::Sung,
      text::TextLayout,
--    widgets::scroll::{scroll_to, set_scroll_offset},
 +    animation::Spring,
-+    widgets::scroll::{scroll_position, scroll_to, set_scroll_offset},
+     widgets::scroll::{restore_scroll_offset, scroll_position, scroll_to, set_scroll_offset},
  };
  use mystify_core::readings::{self, LineReading};
- use std::rc::Rc;
 @@ -101,15 +103,39 @@ impl Stack {
  }
  
@@ -867,7 +865,46 @@ index a945c51..a49010e 100644
      }
  }
  
-@@ -631,7 +657,7 @@ impl Desk {
+@@ -631,6 +657,14 @@ impl Desk {
+             let length = lead + laid.1.iter().sum::<f32>() * fit;
+             let seat = ui.make_id("seat");
+             let follow = synced && ui.ctx.time >= resume;
++            let glide = id.with("glide");
++            if ui.ctx.time < resume {
++                ui.ctx.set(glide, None::<(Spring, f32)>)
++            }
++            let gliding = ui.ctx.try_get::<Option<(Spring, f32)>>(glide).flatten();
++            if let Some((spring, _)) = gliding.filter(|_| follow) {
++                ui.ctx.set(glide, Some((spring, y)))
++            }
+             match ui.ctx.try_get::<(usize, f32, f32)>(seat) {
+                 None if follow => restore_scroll_offset(ui, "lines", vec2(0., y)),
+                 None => {}
+@@ -643,12 +677,21 @@ impl Desk {
+                     } else {
+                         // What is in the middle stays there.
+                         let resized = (length - before).abs() > 0.01;
++                        let mut from = here;
+                         if resized {
+                             let half = b.height() * 0.5;
+-                            restore_scroll_offset(ui, "lines", vec2(0., (here + half) * length / before.max(1.) - half))
++                            from = (here + half) * length / before.max(1.) - half;
++                            restore_scroll_offset(ui, "lines", vec2(0., from));
++                            ui.ctx.set(glide, None::<(Spring, f32)>)
+                         }
+                         if follow && (resized || last != n || resume > 0.) {
+-                            scroll_to(ui, "lines", vec2(0., y))
++                            if ui.ctx.theme.reduce_motion || self.extra.reduce {
++                                scroll_to(ui, "lines", vec2(0., y))
++                            } else {
++                                let spring = gliding.filter(|_| !resized).map_or_else(|| Spring::new(from), |g| g.0);
++                                ui.ctx.set(glide, Some((spring, y)));
++                                ui.ctx.request_repaint()
++                            }
+                         }
+                     }
+                 }
+@@ -689,7 +732,7 @@ impl Desk {
                              }
                              .lerp(WHITE, h)
                          } else {
@@ -876,21 +913,21 @@ index a945c51..a49010e 100644
                          }
                      };
                      // Lines grow from here.
-@@ -648,10 +674,10 @@ impl Desk {
+@@ -706,10 +749,10 @@ impl Desk {
                      let Some(i) = line.line else {
                          if lit > 0.02 {
                              let side = if centered { 0. } else if l.is_rtl { -0.6 } else { 0.6 };
 -                            let part = now.saturating_sub(line.from) as f32 / (line.until - line.from).max(1) as f32;
--                            dots(ui, origin + vec2(side * size, 0.), size, part, lit, shade(false, 0.), self.extra.reduce);
+-                            dots(ui, origin + vec2(side * size * fit, 0.), size * fit, part, lit, shade(false, 0.), self.extra.reduce);
 +                            let (elapsed, length) = (now.saturating_sub(line.from) as f32, line.until.saturating_sub(line.from) as f32);
-+                            dots(ui, origin + vec2(side * size, 0.), size, elapsed, length, lit, WHITE, self.extra.reduce || ui.ctx.theme.reduce_motion);
++                            dots(ui, origin + vec2(side * size * fit, 0.), size * fit, elapsed, length, lit, WHITE, self.extra.reduce || ui.ctx.theme.reduce_motion);
                              if on {
 -                                wake(if self.extra.reduce { 100 } else { 0 })
 +                                wake(if self.extra.reduce || ui.ctx.theme.reduce_motion { 100 } else { 0 })
                              }
                          }
                          continue;
-@@ -678,13 +704,18 @@ impl Desk {
+@@ -736,13 +779,18 @@ impl Desk {
                      let sung = !on && (active.is_some_and(|x| n < x) || (synced && now >= line.until));
                      let base_dim = shade(sung, h);
                      let dim = if standalone_bg { base_dim.fade(0.78) } else { base_dim };
@@ -913,7 +950,7 @@ index a945c51..a49010e 100644
                              for l in &mut looks {
                                  (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
                              }
-@@ -705,7 +736,19 @@ impl Desk {
+@@ -763,7 +811,19 @@ impl Desk {
                              wake(ms)
                          }
                      } else {
@@ -934,7 +971,7 @@ index a945c51..a49010e 100644
                          for (_, _, to, kana) in &ruby {
                              ui.painter().text_scaled(at + *to, kana, bright, scale, origin)
                          }
-@@ -721,12 +764,12 @@ impl Desk {
+@@ -779,12 +839,12 @@ impl Desk {
                          let bg_at = vec2(left(&bg_layout), bg_y);
                          let bg_sounding = synced && bg_window.is_some_and(|(s, e)| now >= s && now < e);
                          let bg_dim = base_dim.fade(0.72);
@@ -949,36 +986,16 @@ index a945c51..a49010e 100644
                              if !bg_sounding && !on {
                                  for l in &mut bg_looks {
                                      (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -749,17 +792,35 @@ impl Desk {
+@@ -807,6 +867,16 @@ impl Desk {
                      Some(delay) => ui.ctx.request_repaint_after(delay),
                  }
              }
 +            // the view glides to the next line and keeps its speed if another one
 +            // starts on the way. touching the wheel stops it.
-+            let glide = id.with("glide");
-+            if ui.ctx.time < resume {
-+                ui.ctx.set(glide, None::<(Spring, f32)>)
-+            }
-             if follow {
-                 let y = (lead + (0..n).map(height).sum::<f32>() + (height(n) - b.height()) * 0.5).max(0.);
-                 if last.is_none() {
-                     set_scroll_offset(ui, "lines", vec2(0., y));
-                     ui.ctx.request_repaint()
--                } else {
-+                } else if ui.ctx.theme.reduce_motion || self.extra.reduce {
-                     scroll_to(ui, "lines", vec2(0., y))
-+                } else {
-+                    let spring = ui.ctx.try_get::<Option<(Spring, f32)>>(glide).flatten()
-+                        .map_or_else(|| Spring::new(scroll_position(ui, "lines").y), |g| g.0);
-+                    ui.ctx.set(glide, Some((spring, y)))
-                 }
-                 ui.ctx.set(id.with("last"), n);
-                 ui.ctx.set(manual, 0f64)
-             }
-+            if let Some((mut spring, y)) = ui.ctx.try_get::<Option<(Spring, f32)>>(glide).flatten() {
-+                let moving = spring.step_within(y, Tuning::new(0.7, 1.), ui.ctx.dt, 0.5);
++            if let Some((mut spring, to)) = ui.ctx.try_get::<Option<(Spring, f32)>>(glide).flatten() {
++                let moving = spring.step_within(to, Tuning::new(0.7, 1.), ui.ctx.dt, 0.5);
 +                set_scroll_offset(ui, "lines", vec2(0., spring.value));
-+                ui.ctx.set(glide, moving.then_some((spring, y)));
++                ui.ctx.set(glide, moving.then_some((spring, to)));
 +                if moving {
 +                    ui.ctx.request_repaint()
 +                }
@@ -986,7 +1003,7 @@ index a945c51..a49010e 100644
              true
          });
          if !done {
-@@ -823,7 +884,7 @@ fn render_lyric_progress() {
+@@ -870,7 +940,7 @@ fn render_lyric_progress() {
                  let layout = ui.layout_text(&line.words, &TextStyle::new(44.).weight(Weight::Bold));
                  for (i, ms) in [0, 250, 500, 2000].into_iter().enumerate() {
                      let p = vec2(236., 92. + 65. * i as f32);
