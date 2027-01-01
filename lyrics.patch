@@ -1,5 +1,5 @@
 diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.rs
-index 6bab6b1..247c96e 100644
+index 67dc21b..fd4c453 100644
 --- a/crates/mystify-core/src/lyrics.rs
 +++ b/crates/mystify-core/src/lyrics.rs
 @@ -16,8 +16,10 @@ const LRCLIB_AGENT: &str = concat!("Mystify/", env!("CARGO_PKG_VERSION"));
@@ -15,7 +15,7 @@ index 6bab6b1..247c96e 100644
      Duration::from_millis(3500),
  ];
  const MAX_LYRICS_API_BYTES: usize = 512 * 1024;
-@@ -995,6 +997,8 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
+@@ -1004,6 +1006,8 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
      let norm = normalize_match_name(raw);
      const TAGS: &[(&str, &str)] = &[
          ("remix", "remix"),
@@ -24,7 +24,7 @@ index 6bab6b1..247c96e 100644
          ("mixed", "mixed"),
          ("dj mix", "mixed"),
          ("live", "live"),
-@@ -1026,7 +1030,20 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
+@@ -1035,7 +1039,20 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
  }
  
  fn has_version_mismatch(wanted_title: &str, candidate_title: &str) -> bool {
@@ -46,7 +46,7 @@ index 6bab6b1..247c96e 100644
  }
  
  fn titles_compatible(wanted_title: &str, candidate_title: &str) -> bool {
-@@ -1104,7 +1121,7 @@ fn album_is_unwanted_variant(wanted_title: &str, wanted_album: &str, candidate_a
+@@ -1113,7 +1130,7 @@ fn album_is_unwanted_variant(wanted_title: &str, wanted_album: &str, candidate_a
      let cand_tags = version_tags(candidate_album);
      let want_title_tags = version_tags(wanted_title);
      let want_album_tags = version_tags(wanted_album);
@@ -55,7 +55,7 @@ index 6bab6b1..247c96e 100644
          if cand_tags.contains(&bad)
              && !want_title_tags.contains(&bad)
              && !want_album_tags.contains(&bad)
-@@ -1486,6 +1503,26 @@ fn parse_lyricsplus(body: &Value, duration_ms: u64) -> Option<Lyrics> {
+@@ -1495,6 +1512,26 @@ fn parse_lyricsplus(body: &Value, duration_ms: u64) -> Option<Lyrics> {
      Some(l)
  }
  
@@ -82,7 +82,7 @@ index 6bab6b1..247c96e 100644
  async fn load_lyricsplus(
      api: &ApiClient,
      title: &str,
-@@ -1713,8 +1750,13 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
+@@ -1746,8 +1783,13 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
      if shift_ms == 0 {
          return;
      }
@@ -97,7 +97,7 @@ index 6bab6b1..247c96e 100644
          shift(&mut line.start_ms);
          line.end_ms.iter_mut().for_each(shift);
          line.end_ms = line.end_ms.filter(|&e| e > line.start_ms);
-@@ -1728,6 +1770,35 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
+@@ -1761,6 +1803,35 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
              cue.end_ms.iter_mut().for_each(shift);
              cue.end_ms = cue.end_ms.filter(|&e| e > cue.start_ms);
          }
@@ -133,7 +133,7 @@ index 6bab6b1..247c96e 100644
      }
  }
  
-@@ -1852,6 +1923,16 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
+@@ -1885,6 +1956,16 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
          .map(|&(s, c)| s.abs_diff(c.saturating_add_signed(shift_ms)))
          .collect();
      residuals.sort_unstable();
@@ -150,7 +150,7 @@ index 6bab6b1..247c96e 100644
      let res_median = residuals[residuals.len() / 2];
      let res_p80 = residuals[(residuals.len() * 4 / 5).min(residuals.len() - 1)];
      if res_median > 600 || res_p80 > 1_100 {
-@@ -1885,6 +1966,11 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
+@@ -1918,6 +1999,11 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
      })
  }
  
@@ -162,7 +162,7 @@ index 6bab6b1..247c96e 100644
  fn pick_best_lyrics(
      spotify: Result<Lyrics, SpotifyError>,
      candidates: Vec<CommunityCandidate>,
-@@ -1892,7 +1978,7 @@ fn pick_best_lyrics(
+@@ -1925,7 +2011,7 @@ fn pick_best_lyrics(
      match spotify {
          Ok(sp) => {
              let sp_prec = precision(&sp);
@@ -171,7 +171,7 @@ index 6bab6b1..247c96e 100644
              for cand in candidates {
                  let p = precision(&cand.lyrics);
                  if p <= sp_prec {
-@@ -1901,6 +1987,9 @@ fn pick_best_lyrics(
+@@ -1934,6 +2020,9 @@ fn pick_best_lyrics(
                  let Some(align) = spotify_alignment(&sp, &cand.lyrics) else {
                      continue;
                  };
@@ -181,7 +181,7 @@ index 6bab6b1..247c96e 100644
                  let better = best.as_ref().is_none_or(|(bp, ba, _)| {
                      p > *bp
                          || (p == *bp
-@@ -1916,9 +2005,12 @@ fn pick_best_lyrics(
+@@ -1949,9 +2038,12 @@ fn pick_best_lyrics(
                      // Only shift when there is a real master leading-silence difference (>700ms);
                      // smaller offsets are typically Musixmatch's human tap latency (~200-450ms)
                      // and shouldn't delay crisp waveform-aligned word timings.
@@ -195,7 +195,7 @@ index 6bab6b1..247c96e 100644
                      c
                  }
                  None => sp,
-@@ -1928,7 +2020,7 @@ fn pick_best_lyrics(
+@@ -1961,7 +2053,7 @@ fn pick_best_lyrics(
              .into_iter()
              .filter(|c| c.metadata_verified)
              .map(|c| c.lyrics)
@@ -204,7 +204,7 @@ index 6bab6b1..247c96e 100644
              .ok_or(err),
      }
  }
-@@ -1963,15 +2055,17 @@ async fn fetch_community_into(
+@@ -1996,15 +2088,17 @@ async fn fetch_community_into(
              })
      };
      let lrc = load_lrclib(api, &t.title, artist, match_artists, album, t.duration_ms);
@@ -225,7 +225,7 @@ index 6bab6b1..247c96e 100644
              _ = &mut deadline => break,
          };
          if let Some(c) = cand {
-@@ -2060,7 +2154,9 @@ pub async fn load_lyrics_with_track(
+@@ -2197,7 +2291,9 @@ pub async fn load_lyrics_with_provider(
              tokio::select! {
                  maybe = rx.recv() => match maybe {
                      Some(c) => {
@@ -236,7 +236,7 @@ index 6bab6b1..247c96e 100644
                              && match &spotify {
                                  Ok(sp) => spotify_alignment(sp, &c.lyrics).is_some(),
                                  Err(_) => c.metadata_verified,
-@@ -2100,6 +2196,71 @@ mod tests {
+@@ -2237,6 +2333,71 @@ mod tests {
      use super::*;
      use serde_json::json;
  
@@ -308,7 +308,7 @@ index 6bab6b1..247c96e 100644
      #[test]
      fn pairs_same_timestamp_translations_in_lrc() {
          let lrc = b"\
-@@ -2436,6 +2597,36 @@ mod tests {
+@@ -2573,6 +2734,36 @@ mod tests {
          assert!(titles_compatible("FE!N", "FE!N (feat. Playboi Carti)"));
      }
  
@@ -345,7 +345,7 @@ index 6bab6b1..247c96e 100644
      #[test]
      fn bini_scorer_rejects_wrong_artist_duration_and_remixes() {
          let wrong_song = vec![json!({
-@@ -2653,6 +2844,45 @@ mod tests {
+@@ -2790,6 +2981,45 @@ mod tests {
          };
          let picked = pick_best_lyrics(Ok(spotify), vec![jittery]).unwrap();
          assert_eq!(picked.provider.as_deref(), Some("musixmatch"));
@@ -804,7 +804,7 @@ index 585b80b..4c3090e 100644
          assert_eq!(rows(&unsynced, 40_000).len(), 5);
      }
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
-index e2c456a..98efe85 100644
+index 2c6d19b..c38862d 100644
 --- a/crates/mystify/src/verse.rs
 +++ b/crates/mystify/src/verse.rs
 @@ -1,7 +1,9 @@
@@ -817,7 +817,7 @@ index e2c456a..98efe85 100644
      widgets::scroll::{restore_scroll_offset, scroll_position, scroll_to, set_scroll_offset},
  };
  use mystify_core::readings::{self, LineReading};
-@@ -101,15 +103,39 @@ impl Stack {
+@@ -102,15 +104,39 @@ impl Stack {
  }
  
  
@@ -865,7 +865,7 @@ index e2c456a..98efe85 100644
      }
  }
  
-@@ -631,6 +657,14 @@ impl Desk {
+@@ -685,6 +711,14 @@ impl Desk {
              let length = lead + laid.1.iter().sum::<f32>() * fit;
              let seat = ui.make_id("seat");
              let follow = synced && ui.ctx.time >= resume;
@@ -880,7 +880,7 @@ index e2c456a..98efe85 100644
              match ui.ctx.try_get::<(usize, f32, f32)>(seat) {
                  None if follow => restore_scroll_offset(ui, "lines", vec2(0., y)),
                  None => {}
-@@ -643,12 +677,21 @@ impl Desk {
+@@ -697,12 +731,21 @@ impl Desk {
                      } else {
                          // What is in the middle stays there.
                          let resized = (length - before).abs() > 0.01;
@@ -904,16 +904,20 @@ index e2c456a..98efe85 100644
                          }
                      }
                  }
-@@ -689,7 +732,7 @@ impl Desk {
-                             }
-                             .lerp(WHITE, h)
+@@ -751,7 +794,11 @@ impl Desk {
                          } else {
--                            tint.fade((0.43 - distance * 0.78).clamp(0.16, 0.43)).lerp(WHITE, h * 0.24)
-+                            tint.fade(if sung { 0.4 } else { (0.3 - distance * 0.2).clamp(0.22, 0.3) }).lerp(WHITE, h * 0.24)
+                             let top = inactive_opacity.unwrap_or(0.43);
+                             let floor = (top * 0.37).clamp(0.05, top);
+-                            let fade = (top - distance * (top * 1.8)).clamp(floor, top);
++                            let fade = match inactive_opacity {
++                                Some(_) => (top - distance * (top * 1.8)).clamp(floor, top),
++                                None if sung => 0.4,
++                                None => (0.3 - distance * 0.2).clamp(0.22, 0.3),
++                            };
+                             custom_inactive_color.unwrap_or(tint).fade(fade).lerp(custom_active_color.unwrap_or(WHITE), h * 0.24)
                          }
                      };
-                     // Lines grow from here.
-@@ -706,10 +749,10 @@ impl Desk {
+@@ -769,10 +816,10 @@ impl Desk {
                      let Some(i) = line.line else {
                          if lit > 0.02 {
                              let side = if centered { 0. } else if l.is_rtl { -0.6 } else { 0.6 };
@@ -927,15 +931,21 @@ index e2c456a..98efe85 100644
                              }
                          }
                          continue;
-@@ -736,13 +779,18 @@ impl Desk {
+@@ -799,8 +846,9 @@ impl Desk {
                      let sung = !on && (active.is_some_and(|x| n < x) || (synced && now >= line.until));
                      let base_dim = shade(sung, h);
                      let dim = if standalone_bg { base_dim.fade(0.78) } else { base_dim };
--                    let peak = if standalone_bg { WHITE.fade(0.84) } else { WHITE };
+-                    let peak_color = custom_active_color.unwrap_or(WHITE);
+-                    let peak = if standalone_bg { peak_color.fade(0.84) } else { peak_color };
 +                    // what is still to come on the current line is half lit.
-+                    let dim = if flat || !synced { dim } else { dim.lerp(tint.fade(0.5), lit) };
-+                    let peak = WHITE;
++                    let dim = if flat || !synced { dim } else { dim.lerp(custom_inactive_color.unwrap_or(tint).fade(0.5), lit) };
++                    let peak = custom_active_color.unwrap_or(WHITE);
                      let bright = dim.lerp(peak, if on { 1. } else { lit.max(if flat { 0. } else { h * 0.5 }) });
+                     if synced && active_glow > 0.01 && lit > 0.05 && !standalone_bg {
+                         let glow_w = main.size.x * scale;
+@@ -812,10 +860,13 @@ impl Desk {
+                         ui.painter().fill(inner, 14., active_glow_color.fade(0.16 * active_glow * lit));
+                     }
                      // The last letters settle while the next line begins.
 -                    if synced && mode != LyricMode::Line && (on || lit > 0.01) {
 +                    // without word timings the whole line lights up, as made up
@@ -950,7 +960,7 @@ index e2c456a..98efe85 100644
                              for l in &mut looks {
                                  (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
                              }
-@@ -763,7 +811,19 @@ impl Desk {
+@@ -836,7 +887,19 @@ impl Desk {
                              wake(ms)
                          }
                      } else {
@@ -971,7 +981,7 @@ index e2c456a..98efe85 100644
                          for (_, _, to, kana) in &ruby {
                              ui.painter().text_scaled(at + *to, kana, bright, scale, origin)
                          }
-@@ -779,12 +839,12 @@ impl Desk {
+@@ -852,12 +915,12 @@ impl Desk {
                          let bg_at = vec2(left(&bg_layout), bg_y);
                          let bg_sounding = synced && bg_window.is_some_and(|(s, e)| now >= s && now < e);
                          let bg_dim = base_dim.fade(0.72);
@@ -986,7 +996,7 @@ index e2c456a..98efe85 100644
                              if !bg_sounding && !on {
                                  for l in &mut bg_looks {
                                      (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -807,6 +867,16 @@ impl Desk {
+@@ -880,6 +943,16 @@ impl Desk {
                      Some(delay) => ui.ctx.request_repaint_after(delay),
                  }
              }
@@ -1003,7 +1013,7 @@ index e2c456a..98efe85 100644
              true
          });
          if !done {
-@@ -870,7 +940,7 @@ fn render_lyric_progress() {
+@@ -943,7 +1016,7 @@ fn render_lyric_progress() {
                  let layout = ui.layout_text(&line.words, &TextStyle::new(44.).weight(Weight::Bold));
                  for (i, ms) in [0, 250, 500, 2000].into_iter().enumerate() {
                      let p = vec2(236., 92. + 65. * i as f32);
