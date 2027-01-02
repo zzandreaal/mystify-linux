@@ -465,21 +465,21 @@ index 67dc21b..c28f4df 100644
  
      #[test]
 diff --git a/crates/mystify/src/model.rs b/crates/mystify/src/model.rs
-index c790541..6610c7b 100644
+index c790541..f297648 100644
 --- a/crates/mystify/src/model.rs
 +++ b/crates/mystify/src/model.rs
 @@ -1556,6 +1556,9 @@ pub struct Extras {
      /// No search, copy, timing and script buttons below the lyrics.
      #[serde(default)]
      pub hide_lyric_buttons: bool,
-+    /// load lyrics only once they are opened, instead of when a song starts.
++    /// load lyrics when a song starts, instead of once they are opened.
 +    #[serde(default)]
-+    pub no_lyric_preload: bool,
++    pub preload_lyrics: bool,
      /// Hide the Lyrics preview card inside the right-side Details tab.
      #[serde(default)]
      pub hide_lyrics_preview: bool,
 diff --git a/crates/mystify/src/session.rs b/crates/mystify/src/session.rs
-index 765059a..671814d 100644
+index 765059a..02283bf 100644
 --- a/crates/mystify/src/session.rs
 +++ b/crates/mystify/src/session.rs
 @@ -2304,7 +2304,12 @@ fn evict_page_map(
@@ -489,22 +489,22 @@ index 765059a..671814d 100644
 +        let last = self.audio.now_playing.as_ref().map(|t| t.uri.clone());
          self.audio = self.apply_upnp_display(&display);
 +        // a new song's lyrics start loading now, so they are there when opened.
-+        if let Some(song) = self.audio.now_playing.as_ref().filter(|t| !self.extra.no_lyric_preload && last.as_deref() != Some(t.uri.as_str())).cloned() {
++        if let Some(song) = self.audio.now_playing.as_ref().filter(|t| self.extra.preload_lyrics && last.as_deref() != Some(t.uri.as_str())).cloned() {
 +            self.lyrics_of(&song);
 +        }
          self.tick_listening();
          if !cfg!(any(test, feature = "lab")) {
              self.discord.sync(
 diff --git a/crates/mystify/src/settings.rs b/crates/mystify/src/settings.rs
-index a095ed0..4a83e79 100644
+index a095ed0..ecf75b5 100644
 --- a/crates/mystify/src/settings.rs
 +++ b/crates/mystify/src/settings.rs
 @@ -1222,6 +1222,10 @@ impl Desk {
                          ui.ctx.request_repaint();
                      }
                  }
-+                if this.setting_switch(ui, tr("Preload lyrics when a song starts"), !this.extra.no_lyric_preload) {
-+                    this.extra.no_lyric_preload ^= true;
++                if this.setting_switch(ui, tr("Preload lyrics when a song starts"), this.extra.preload_lyrics) {
++                    this.extra.preload_lyrics ^= true;
 +                    this.save()
 +                }
                  if this.setting_switch(ui, tr("Show buttons below the lyrics"), !this.extra.hide_lyric_buttons) {
