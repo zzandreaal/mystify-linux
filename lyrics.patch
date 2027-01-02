@@ -1,5 +1,5 @@
 diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.rs
-index 67dc21b..527443e 100644
+index 67dc21b..1b9b288 100644
 --- a/crates/mystify-core/src/lyrics.rs
 +++ b/crates/mystify-core/src/lyrics.rs
 @@ -16,8 +16,10 @@ const LRCLIB_AGENT: &str = concat!("Mystify/", env!("CARGO_PKG_VERSION"));
@@ -15,7 +15,38 @@ index 67dc21b..527443e 100644
      Duration::from_millis(3500),
  ];
  const MAX_LYRICS_API_BYTES: usize = 512 * 1024;
-@@ -1004,6 +1006,8 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
+@@ -868,6 +870,22 @@ fn parse_lyricsfile(file: &str) -> Option<Vec<LyricLine>> {
+     (!lines.is_empty() && lines.is_sorted_by_key(|l| l.start_ms)).then_some(lines)
+ }
+ 
++/// some word timings are made by a machine that lost its place: one word holds for
++/// seconds and the rest flash by. lighting whole lines beats following those.
++fn drop_broken_word_times(l: &mut Lyrics) {
++    let (mut words, mut crammed) = (0, 0);
++    for line in &l.lines {
++        for (n, cue) in line.syllables.iter().enumerate() {
++            let end = cue.end_ms.or_else(|| line.syllables.get(n + 1).map(|next| next.start_ms));
++            words += 1;
++            crammed += usize::from(end.is_some_and(|end| end.saturating_sub(cue.start_ms) < 30));
++        }
++    }
++    if crammed >= 4 && crammed * 25 > words {
++        l.lines.iter_mut().for_each(|line| line.syllables.clear());
++    }
++}
++
+ fn parse_lrclib(v: &Value) -> Option<Lyrics> {
+     let text = |key: &str| v[key].as_str().filter(|s| !s.trim().is_empty());
+     let mut l = if v["instrumental"] == true {
+@@ -879,6 +897,7 @@ fn parse_lrclib(v: &Value) -> Option<Lyrics> {
+         synced.or_else(|| parse_lrc(false, text("plainLyrics")?.as_bytes()))?
+     };
+     l.is_rtl = l.lines.iter().flat_map(|l| l.words.chars()).find(|c| c.is_alphabetic()).is_some_and(|c| ('\u{590}'..='\u{8ff}').contains(&c));
++    drop_broken_word_times(&mut l);
+     l.provider_display_name = Some("LRCLIB".into());
+     Some(l)
+ }
+@@ -1004,6 +1023,8 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
      let norm = normalize_match_name(raw);
      const TAGS: &[(&str, &str)] = &[
          ("remix", "remix"),
@@ -24,7 +55,7 @@ index 67dc21b..527443e 100644
          ("mixed", "mixed"),
          ("dj mix", "mixed"),
          ("live", "live"),
-@@ -1035,7 +1039,20 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
+@@ -1035,7 +1056,20 @@ fn version_tags(raw: &str) -> Vec<&'static str> {
  }
  
  fn has_version_mismatch(wanted_title: &str, candidate_title: &str) -> bool {
@@ -46,7 +77,7 @@ index 67dc21b..527443e 100644
  }
  
  fn titles_compatible(wanted_title: &str, candidate_title: &str) -> bool {
-@@ -1113,7 +1130,7 @@ fn album_is_unwanted_variant(wanted_title: &str, wanted_album: &str, candidate_a
+@@ -1113,7 +1147,7 @@ fn album_is_unwanted_variant(wanted_title: &str, wanted_album: &str, candidate_a
      let cand_tags = version_tags(candidate_album);
      let want_title_tags = version_tags(wanted_title);
      let want_album_tags = version_tags(wanted_album);
@@ -55,7 +86,7 @@ index 67dc21b..527443e 100644
          if cand_tags.contains(&bad)
              && !want_title_tags.contains(&bad)
              && !want_album_tags.contains(&bad)
-@@ -1495,6 +1512,26 @@ fn parse_lyricsplus(body: &Value, duration_ms: u64) -> Option<Lyrics> {
+@@ -1495,6 +1529,26 @@ fn parse_lyricsplus(body: &Value, duration_ms: u64) -> Option<Lyrics> {
      Some(l)
  }
  
@@ -82,7 +113,7 @@ index 67dc21b..527443e 100644
  async fn load_lyricsplus(
      api: &ApiClient,
      title: &str,
-@@ -1746,8 +1783,13 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
+@@ -1746,8 +1800,13 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
      if shift_ms == 0 {
          return;
      }
@@ -97,7 +128,7 @@ index 67dc21b..527443e 100644
          shift(&mut line.start_ms);
          line.end_ms.iter_mut().for_each(shift);
          line.end_ms = line.end_ms.filter(|&e| e > line.start_ms);
-@@ -1761,6 +1803,35 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
+@@ -1761,6 +1820,35 @@ fn shift_lyrics(l: &mut Lyrics, shift_ms: i64) {
              cue.end_ms.iter_mut().for_each(shift);
              cue.end_ms = cue.end_ms.filter(|&e| e > cue.start_ms);
          }
@@ -133,7 +164,7 @@ index 67dc21b..527443e 100644
      }
  }
  
-@@ -1885,6 +1956,16 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
+@@ -1885,6 +1973,16 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
          .map(|&(s, c)| s.abs_diff(c.saturating_add_signed(shift_ms)))
          .collect();
      residuals.sort_unstable();
@@ -150,7 +181,7 @@ index 67dc21b..527443e 100644
      let res_median = residuals[residuals.len() / 2];
      let res_p80 = residuals[(residuals.len() * 4 / 5).min(residuals.len() - 1)];
      if res_median > 600 || res_p80 > 1_100 {
-@@ -1918,6 +1999,11 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
+@@ -1918,6 +2016,11 @@ fn spotify_alignment(spotify: &Lyrics, candidate: &Lyrics) -> Option<SpotifyAlig
      })
  }
  
@@ -162,7 +193,7 @@ index 67dc21b..527443e 100644
  fn pick_best_lyrics(
      spotify: Result<Lyrics, SpotifyError>,
      candidates: Vec<CommunityCandidate>,
-@@ -1925,7 +2011,7 @@ fn pick_best_lyrics(
+@@ -1925,7 +2028,7 @@ fn pick_best_lyrics(
      match spotify {
          Ok(sp) => {
              let sp_prec = precision(&sp);
@@ -171,7 +202,7 @@ index 67dc21b..527443e 100644
              for cand in candidates {
                  let p = precision(&cand.lyrics);
                  if p <= sp_prec {
-@@ -1934,6 +2020,9 @@ fn pick_best_lyrics(
+@@ -1934,6 +2037,9 @@ fn pick_best_lyrics(
                  let Some(align) = spotify_alignment(&sp, &cand.lyrics) else {
                      continue;
                  };
@@ -181,7 +212,7 @@ index 67dc21b..527443e 100644
                  let better = best.as_ref().is_none_or(|(bp, ba, _)| {
                      p > *bp
                          || (p == *bp
-@@ -1949,9 +2038,12 @@ fn pick_best_lyrics(
+@@ -1949,9 +2055,12 @@ fn pick_best_lyrics(
                      // Only shift when there is a real master leading-silence difference (>700ms);
                      // smaller offsets are typically Musixmatch's human tap latency (~200-450ms)
                      // and shouldn't delay crisp waveform-aligned word timings.
@@ -195,7 +226,7 @@ index 67dc21b..527443e 100644
                      c
                  }
                  None => sp,
-@@ -1961,7 +2053,7 @@ fn pick_best_lyrics(
+@@ -1961,7 +2070,7 @@ fn pick_best_lyrics(
              .into_iter()
              .filter(|c| c.metadata_verified)
              .map(|c| c.lyrics)
@@ -204,7 +235,7 @@ index 67dc21b..527443e 100644
              .ok_or(err),
      }
  }
-@@ -1996,15 +2088,17 @@ async fn fetch_community_into(
+@@ -1996,15 +2105,17 @@ async fn fetch_community_into(
              })
      };
      let lrc = load_lrclib(api, &t.title, artist, match_artists, album, t.duration_ms);
@@ -225,7 +256,7 @@ index 67dc21b..527443e 100644
              _ = &mut deadline => break,
          };
          if let Some(c) = cand {
-@@ -2152,6 +2246,11 @@ pub async fn load_lyrics_with_provider(
+@@ -2152,6 +2263,11 @@ pub async fn load_lyrics_with_provider(
                      _ => None,
                  };
                  if let Some(lyrics) = direct.filter(|l| !l.lines.is_empty()) {
@@ -237,7 +268,7 @@ index 67dc21b..527443e 100644
                      return Ok(lyrics);
                  }
              }
-@@ -2197,7 +2296,9 @@ pub async fn load_lyrics_with_provider(
+@@ -2197,7 +2313,9 @@ pub async fn load_lyrics_with_provider(
              tokio::select! {
                  maybe = rx.recv() => match maybe {
                      Some(c) => {
@@ -248,7 +279,7 @@ index 67dc21b..527443e 100644
                              && match &spotify {
                                  Ok(sp) => spotify_alignment(sp, &c.lyrics).is_some(),
                                  Err(_) => c.metadata_verified,
-@@ -2237,6 +2338,71 @@ mod tests {
+@@ -2237,6 +2355,86 @@ mod tests {
      use super::*;
      use serde_json::json;
  
@@ -295,6 +326,21 @@ index 67dc21b..527443e 100644
 +    }
 +
 +    #[test]
++    fn crammed_word_times_are_dropped() {
++        let lyrics = |gap: u64| Lyrics {
++            lines: vec![LyricLine {
++                syllables: (0..8).map(|n| Syllable { start: 0, start_ms: 1_000 + n * gap, end_ms: None }).collect(),
++                ..Default::default()
++            }],
++            ..Default::default()
++        };
++        let (mut good, mut bad) = (lyrics(200), lyrics(4));
++        drop_broken_word_times(&mut good);
++        drop_broken_word_times(&mut bad);
++        assert_eq!((good.lines[0].syllables.len(), bad.lines[0].syllables.len()), (8, 0));
++    }
++
++    #[test]
 +    fn late_words_are_moved_sooner() {
 +        let lyrics = |late: u64, word_timed: bool| Lyrics {
 +            sync_type: "LINE_SYNCED".into(),
@@ -320,7 +366,7 @@ index 67dc21b..527443e 100644
      #[test]
      fn pairs_same_timestamp_translations_in_lrc() {
          let lrc = b"\
-@@ -2573,6 +2739,36 @@ mod tests {
+@@ -2573,6 +2771,36 @@ mod tests {
          assert!(titles_compatible("FE!N", "FE!N (feat. Playboi Carti)"));
      }
  
@@ -357,7 +403,7 @@ index 67dc21b..527443e 100644
      #[test]
      fn bini_scorer_rejects_wrong_artist_duration_and_remixes() {
          let wrong_song = vec![json!({
-@@ -2790,6 +2986,45 @@ mod tests {
+@@ -2790,6 +3018,45 @@ mod tests {
          };
          let picked = pick_best_lyrics(Ok(spotify), vec![jittery]).unwrap();
          assert_eq!(picked.provider.as_deref(), Some("musixmatch"));
