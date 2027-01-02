@@ -464,6 +464,23 @@ index 67dc21b..c28f4df 100644
      }
  
      #[test]
+diff --git a/crates/mystify/src/session.rs b/crates/mystify/src/session.rs
+index 765059a..643a7bc 100644
+--- a/crates/mystify/src/session.rs
++++ b/crates/mystify/src/session.rs
+@@ -2304,7 +2304,12 @@ fn evict_page_map(
+             _ => local,
+         };
+         self.track_transition(ctx, &display);
++        let last = self.audio.now_playing.as_ref().map(|t| t.uri.clone());
+         self.audio = self.apply_upnp_display(&display);
++        // a new song's lyrics start loading now, so they are there when opened.
++        if let Some(song) = self.audio.now_playing.as_ref().filter(|t| last.as_deref() != Some(t.uri.as_str())).cloned() {
++            self.lyrics_of(&song);
++        }
+         self.tick_listening();
+         if !cfg!(any(test, feature = "lab")) {
+             self.discord.sync(
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
 index 585b80b..6b8c7df 100644
 --- a/crates/mystify/src/sung.rs
