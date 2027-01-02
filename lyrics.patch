@@ -392,7 +392,7 @@ index 67dc21b..fd4c453 100644
  
      #[test]
 diff --git a/crates/mystify/src/sung.rs b/crates/mystify/src/sung.rs
-index 585b80b..4c3090e 100644
+index 585b80b..6b8c7df 100644
 --- a/crates/mystify/src/sung.rs
 +++ b/crates/mystify/src/sung.rs
 @@ -7,11 +7,21 @@ use rust_glass::{
@@ -603,8 +603,8 @@ index 585b80b..4c3090e 100644
 -        if now < w.from || now >= w.until + if held { SETTLE } else { 0 } {
 -            let lit = Lit::Part(if now < w.from { 0. } else { 1. });
 -            out.push((w.start, Sung { lit, ..Default::default() }));
-+    // words that wait sit a little small and low.
-+    let (small, up_by) = if reduce_motion { (0., 0.) } else { (-0.04, UP) };
++    // waiting words sit low, at full size so the spacing stays even.
++    let (small, up_by) = if reduce_motion { (0., 0.) } else { (0., UP) };
 +    for (i, w) in words.iter().enumerate() {
 +        let held = w.held() && !whole && !rtl && apart(&text[w.start..w.end]);
 +        let over = w.until + if w.held() { SETTLE } else { FALL };
@@ -681,7 +681,7 @@ index 585b80b..4c3090e 100644
 +            let own = since - step * n as f32;
 +            let (up, back) = (spring(own * tempo, 0.85), spring((own - step - 200.) * tempo, 0.85));
 +            let (grow, lift) = if reduce_motion { (0., 0.) } else {
-+                (small * (1. - up) + 0.11 * (up - back), up_by * up + 0.06 * (up - back))
++                (small * (1. - up) + 0.05 * (up - back), up_by * up + 0.06 * (up - back))
 +            };
 +            // the glow trails behind the singing and fades slowly.
 +            let shine = smooth(own / 200.) * (1. - smooth((own - step - 200.) / 600.));
@@ -804,7 +804,7 @@ index 585b80b..4c3090e 100644
          assert_eq!(rows(&unsynced, 40_000).len(), 5);
      }
 diff --git a/crates/mystify/src/verse.rs b/crates/mystify/src/verse.rs
-index 2c6d19b..c38862d 100644
+index 2c6d19b..41ad832 100644
 --- a/crates/mystify/src/verse.rs
 +++ b/crates/mystify/src/verse.rs
 @@ -1,7 +1,9 @@
@@ -931,19 +931,20 @@ index 2c6d19b..c38862d 100644
                              }
                          }
                          continue;
-@@ -799,8 +846,9 @@ impl Desk {
+@@ -799,8 +846,10 @@ impl Desk {
                      let sung = !on && (active.is_some_and(|x| n < x) || (synced && now >= line.until));
                      let base_dim = shade(sung, h);
                      let dim = if standalone_bg { base_dim.fade(0.78) } else { base_dim };
 -                    let peak_color = custom_active_color.unwrap_or(WHITE);
 -                    let peak = if standalone_bg { peak_color.fade(0.84) } else { peak_color };
 +                    // what is still to come on the current line is half lit.
-+                    let dim = if flat || !synced { dim } else { dim.lerp(custom_inactive_color.unwrap_or(tint).fade(0.5), lit) };
++                    let waiting = custom_inactive_color.unwrap_or(if flat { WHITE } else { tint }).fade(0.5);
++                    let dim = if !synced { dim } else { dim.lerp(waiting, lit) };
 +                    let peak = custom_active_color.unwrap_or(WHITE);
                      let bright = dim.lerp(peak, if on { 1. } else { lit.max(if flat { 0. } else { h * 0.5 }) });
                      if synced && active_glow > 0.01 && lit > 0.05 && !standalone_bg {
                          let glow_w = main.size.x * scale;
-@@ -812,10 +860,13 @@ impl Desk {
+@@ -812,10 +861,13 @@ impl Desk {
                          ui.painter().fill(inner, 14., active_glow_color.fade(0.16 * active_glow * lit));
                      }
                      // The last letters settle while the next line begins.
@@ -960,7 +961,7 @@ index 2c6d19b..c38862d 100644
                              for l in &mut looks {
                                  (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
                              }
-@@ -836,7 +887,19 @@ impl Desk {
+@@ -836,7 +888,19 @@ impl Desk {
                              wake(ms)
                          }
                      } else {
@@ -981,7 +982,7 @@ index 2c6d19b..c38862d 100644
                          for (_, _, to, kana) in &ruby {
                              ui.painter().text_scaled(at + *to, kana, bright, scale, origin)
                          }
-@@ -852,12 +915,12 @@ impl Desk {
+@@ -852,12 +916,12 @@ impl Desk {
                          let bg_at = vec2(left(&bg_layout), bg_y);
                          let bg_sounding = synced && bg_window.is_some_and(|(s, e)| now >= s && now < e);
                          let bg_dim = base_dim.fade(0.72);
@@ -996,7 +997,7 @@ index 2c6d19b..c38862d 100644
                              if !bg_sounding && !on {
                                  for l in &mut bg_looks {
                                      (l.1.lift, l.1.grow) = (l.1.lift * lit, l.1.grow * lit)
-@@ -880,6 +943,16 @@ impl Desk {
+@@ -880,6 +944,16 @@ impl Desk {
                      Some(delay) => ui.ctx.request_repaint_after(delay),
                  }
              }
@@ -1013,7 +1014,7 @@ index 2c6d19b..c38862d 100644
              true
          });
          if !done {
-@@ -943,7 +1016,7 @@ fn render_lyric_progress() {
+@@ -943,7 +1017,7 @@ fn render_lyric_progress() {
                  let layout = ui.layout_text(&line.words, &TextStyle::new(44.).weight(Weight::Bold));
                  for (i, ms) in [0, 250, 500, 2000].into_iter().enumerate() {
                      let p = vec2(236., 92. + 65. * i as f32);
