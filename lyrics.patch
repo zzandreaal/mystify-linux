@@ -1,5 +1,5 @@
 diff --git a/crates/mystify-core/src/lyrics.rs b/crates/mystify-core/src/lyrics.rs
-index 67dc21b..fd4c453 100644
+index 67dc21b..527443e 100644
 --- a/crates/mystify-core/src/lyrics.rs
 +++ b/crates/mystify-core/src/lyrics.rs
 @@ -16,8 +16,10 @@ const LRCLIB_AGENT: &str = concat!("Mystify/", env!("CARGO_PKG_VERSION"));
@@ -225,7 +225,19 @@ index 67dc21b..fd4c453 100644
              _ = &mut deadline => break,
          };
          if let Some(c) = cand {
-@@ -2197,7 +2291,9 @@ pub async fn load_lyrics_with_provider(
+@@ -2152,6 +2246,11 @@ pub async fn load_lyrics_with_provider(
+                     _ => None,
+                 };
+                 if let Some(lyrics) = direct.filter(|l| !l.lines.is_empty()) {
++                    // word times from a chosen source get the same checks against spotify's lines.
++                    if precision(&lyrics) >= 3 {
++                        let found = CommunityCandidate { lyrics, metadata_verified: true };
++                        return pick_best_lyrics(load_spotify(api, track_uri).await, vec![found]);
++                    }
+                     return Ok(lyrics);
+                 }
+             }
+@@ -2197,7 +2296,9 @@ pub async fn load_lyrics_with_provider(
              tokio::select! {
                  maybe = rx.recv() => match maybe {
                      Some(c) => {
@@ -236,7 +248,7 @@ index 67dc21b..fd4c453 100644
                              && match &spotify {
                                  Ok(sp) => spotify_alignment(sp, &c.lyrics).is_some(),
                                  Err(_) => c.metadata_verified,
-@@ -2237,6 +2333,71 @@ mod tests {
+@@ -2237,6 +2338,71 @@ mod tests {
      use super::*;
      use serde_json::json;
  
@@ -308,7 +320,7 @@ index 67dc21b..fd4c453 100644
      #[test]
      fn pairs_same_timestamp_translations_in_lrc() {
          let lrc = b"\
-@@ -2573,6 +2734,36 @@ mod tests {
+@@ -2573,6 +2739,36 @@ mod tests {
          assert!(titles_compatible("FE!N", "FE!N (feat. Playboi Carti)"));
      }
  
@@ -345,7 +357,7 @@ index 67dc21b..fd4c453 100644
      #[test]
      fn bini_scorer_rejects_wrong_artist_duration_and_remixes() {
          let wrong_song = vec![json!({
-@@ -2790,6 +2981,45 @@ mod tests {
+@@ -2790,6 +2986,45 @@ mod tests {
          };
          let picked = pick_best_lyrics(Ok(spotify), vec![jittery]).unwrap();
          assert_eq!(picked.provider.as_deref(), Some("musixmatch"));
